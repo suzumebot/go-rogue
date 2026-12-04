@@ -4,6 +4,10 @@
 
 ## これまで
 
+- 2026-12-04 **移植ステップ2a: データ**
+  - データの持ち方を「C# のコード」に決めた。Tools/Vectors/gen_data.js が Prototype/data.js から Logic/Data/GameData.Generated.cs を作る（石 71・CPU 24・章 4・難易度・キャラ・説明文）
+  - 型は Logic/Data/DataTypes.cs、キーで引くのは GameData.Card・GameData.Cpu。LogicTests にデータの整合のテストを追加（成功 1772・失敗 0）
+
 - 2026-12-04 **試作の修正**（HTML 版でのテストで見つかった不具合）
   - 連の端の杭（鎧なども）の隣の最後の呼吸点を埋めても、連が取れなかった（置いた石に呼吸点がなく自殺手と判定されていた）。
     「相手の石を取った手は自殺手にならない」に直した（試作 core.js と Unity 版 Capture.cs の両方。仕様書の自殺手の行に追記）

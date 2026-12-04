@@ -6,7 +6,7 @@
 |---|---|
 | `GameLogic/` | ゲームのロジックをビルドするライブラリ |
 | `LogicTests/` | ロジックのテスト（手で書いたテストと、試作と同じ結果になるかの照合） |
-| `Vectors/` | 試作（`Prototype/core.js`）で作った照合用の答え（`core_vectors.json`）と、それを作るスクリプト（`gen_core.js`） |
+| `Vectors/` | 試作（`Prototype/core.js`）で作った照合用の答え（`core_vectors.json`）と、それを作るスクリプト（`gen_core.js`）。試作の data.js から Unity 版のデータ（`Logic/Data/GameData.Generated.cs`）を作るスクリプト（`gen_data.js`） |
 | `sync_common.py` | 共通部品（go-common）の版を上げる |
 
 ## ロジックのテスト
@@ -19,3 +19,11 @@ dotnet run --project Tools/LogicTests -c Release
 
 - ツールは net10.0。別の版の .NET しかない時は `-p:ToolsTfm=net8.0` を付ける
 - 照合用の答えは、試作のルールを直したときだけ `node Tools/Vectors/gen_core.js` で作り直す（Unity 版でルールを変えたときは、照合をやめて手で書いたテストにする）
+
+## データを直す
+
+石・CPU・章の数値や説明文は `Prototype/data.js` を直してから、次を動かす（`GameData.Generated.cs` は手で直さない）。
+
+```
+node Tools/Vectors/gen_data.js
+```

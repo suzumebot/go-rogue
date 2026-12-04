@@ -130,6 +130,43 @@ int At(RogueBoard b, int r, int c) => r * b.N + c;
     Check("呪われた点はプレイヤーの地", s.P == 11 && s.C == 10);
 }
 
+// ---- データ（GameData.Generated.cs は試作の data.js から自動で作る）
+{
+    Check("石は71種", GameData.CardList.Count == 71);
+    Check("CPUは24体", GameData.CpuList.Count == 24);
+    Check("章は4つ", GameData.Chapters.Count == 4);
+    foreach (var c in GameData.CardList)
+    {
+        Check("石の形がある: " + c.Key, Shapes.Exists(c.Shape));
+    }
+
+    foreach (var cpu in GameData.CpuList)
+    {
+        var all = cpu.Patterns.SelectMany(p => p).ToList();
+        if (cpu.Phase2 != null)
+        {
+            all.AddRange(cpu.Phase2.Patterns.SelectMany(p => p));
+        }
+
+        Check("CPUの形がある: " + cpu.Key, all.All(sl => sl.S == "mimic" || Shapes.Exists(sl.S)));
+        Check("CPUのパターンは3手: " + cpu.Key, cpu.Patterns.All(p => p.Count == 3));
+    }
+
+    foreach (var ch in GameData.Chapters)
+    {
+        Check("章のCPUがいる: " + ch.Name, ch.Normals.Concat(ch.Elites).Concat(ch.Bosses).All(k => GameData.Cpu(k) != null));
+        Check("章の報酬の石がある: " + ch.Name, ch.BossReward == null || GameData.Card(ch.BossReward) != null);
+    }
+
+    foreach (var ch in GameData.Characters)
+    {
+        Check("キャラの固定の石がある: " + ch.Key, GameData.Card(ch.FixedCard) != null && GameData.Card(ch.FixedCard).Fixed);
+    }
+
+    Check("杭打ちの③は杭", GameData.Cpu("kuiuchi").Patterns[0][2].Fx == "kui" && GameData.Cpu("kuiuchi").Patterns[0][2].Force);
+    Check("歩石の説明（新しい効果）", GameData.Card("ayumi").Short.Contains("同じ行か列"));
+}
+
 // ---- 試作と同じ結果になるか
 string FindVectors()
 {
