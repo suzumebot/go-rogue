@@ -1,0 +1,11 @@
+{
+  "name": "com.gocommon.fx",
+  "version": "0.1.2",
+  "displayName": "GoCommon Fx",
+  "description": "囲碁ゲームの共通の演出・画面の部品（音の仕組み、uGUI の部品、色）。ハイパー詰碁（go-slot v1.1）から切り出したもの。",
+  "unity": "2022.3",
+  "dependencies": {
+    "com.unity.textmeshpro": "3.0.7",
+    "com.unity.ugui": "1.0.0"
+  }
+}

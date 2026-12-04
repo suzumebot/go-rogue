@@ -1,0 +1,7 @@
+{
+  "name": "com.goslot.gocore",
+  "version": "0.4.0",
+  "displayName": "GoSlot GoCore",
+  "description": "go-slot の囲碁の基本ロジック（盤面、着手、回転・反転、詰碁ソルバー、対局の CPU、超コウ、シチョウ・取りの読み）。Unity に依存しない。",
+  "unity": "2022.3"
+}

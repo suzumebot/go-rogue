@@ -1,0 +1,60 @@
+# ===== Unity（go-rogue/ 配下のUnityプロジェクト） =====
+/go-rogue/[Ll]ibrary/
+/go-rogue/[Tt]emp/
+/go-rogue/[Oo]bj/
+/go-rogue/[Bb]uild/
+/go-rogue/[Bb]uilds/
+/go-rogue/[Ll]ogs/
+/go-rogue/[Uu]ser[Ss]ettings/
+/go-rogue/[Mm]emoryCaptures/
+/go-rogue/[Rr]ecordings/
+/go-rogue/Assets/Plugins/Editor/JetBrains*
+/go-rogue/*.csproj
+/go-rogue/*.sln
+/go-rogue/*.slnx
+/go-rogue/*.unityproj
+/go-rogue/*.pidb
+/go-rogue/*.booproj
+/go-rogue/*.svd
+/go-rogue/*.pdb
+/go-rogue/*.mdb
+/go-rogue/*.opendb
+/go-rogue/*.VC.db
+/go-rogue/sysinfo.txt
+/go-rogue/crashlytics-build.properties
+/go-rogue/Assets/[Ss]treamingAssets/aa.meta
+/go-rogue/Assets/[Ss]treamingAssets/aa/*
+
+# ===== .NET（ツール） =====
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+*.userprefs
+TestResults/
+
+# ===== IDE =====
+.vs/
+.idea/
+*.swp
+
+# ===== OS =====
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# unityroom の HMAC 認証キー（リポジトリに載せない。go-reel と同じ）
+/go-rogue/Assets/Resources/unityroom-hmac.txt
+/go-rogue/Assets/Resources/unityroom-hmac.txt.meta
+
+# Python のキャッシュ
+__pycache__/
+
+# 素材そのもの（音・絵）は git に入れない（再配布が禁止の素材があるため。管理表は Docs/sound_assets.csv）
+/go-rogue/Assets/Resources/Audio/SE/*
+/go-rogue/Assets/Resources/Audio/BGM/*
+# 効果音・BGMの候補や、加工する前の元の音（再配布にならないよう git に入れない。go-reel と同じ）
+/SoundCandidates/
+
+# サムネイルとアイコンの画像（作ったものは Thumbnail/ に置く。作り方は Tools/Thumbnail/make_thumb.py。go-reel と同じく画像は git に入れない）
+/Thumbnail/
