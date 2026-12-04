@@ -1,5 +1,20 @@
 {
   "dependencies": {
+    "com.gocommon.fx": {
+      "version": "file:../../Common/com.gocommon.fx",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.unity.textmeshpro": "3.0.7",
+        "com.unity.ugui": "1.0.0"
+      }
+    },
+    "com.goslot.gocore": {
+      "version": "file:../../Common/com.goslot.gocore",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {}
+    },
     "com.unity.2d.animation": {
       "version": "9.2.0",
       "depth": 1,

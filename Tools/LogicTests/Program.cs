@@ -1,0 +1,326 @@
+using System.Text.Json;
+using GoRogue.Game;
+
+// ゲームロジックのテスト。dotnet run --project Tools/LogicTests -c Release で実行し、最後に「失敗 0」なら OK。
+// 前半は手で書いたテスト、後半は試作（Prototype/core.js）と同じ結果になるかの照合（Tools/Vectors/core_vectors.json）。
+int failed = 0;
+int passed = 0;
+
+void Check(string name, bool ok)
+{
+    if (ok)
+    {
+        passed++;
+    }
+    else
+    {
+        failed++;
+        if (failed <= 30)
+        {
+            Console.WriteLine("失敗: " + name);
+        }
+    }
+}
+
+// 文字の盤（x プレイヤー、o CPU、. 空き）
+RogueBoard FromRows(params string[] rows)
+{
+    var b = new RogueBoard(rows.Length);
+    for (int r = 0; r < rows.Length; r++)
+    {
+        for (int c = 0; c < rows[r].Length; c++)
+        {
+            b[r * b.N + c] = rows[r][c] == 'x' ? Colors.P : rows[r][c] == 'o' ? Colors.C : Colors.Empty;
+        }
+    }
+
+    return b;
+}
+
+int At(RogueBoard b, int r, int c) => r * b.N + c;
+
+// ---- 形と向き
+{
+    Check("普通の石は1通り", Shapes.Orients("normal").Unique.Count == 1);
+    Check("L石は8通り", Shapes.Orients("L").Unique.Count == 8);
+    Check("十字石は1通り", Shapes.Orients("juji").Unique.Count == 1);
+    Check("桂馬石は4通り", Shapes.Orients("keima").Unique.Count == 4);
+    var pts = Shapes.PointsFor(5, "sanren", 0, 2, 2);
+    Check("三連石は押した点が真ん中", pts != null && pts.SequenceEqual(new[] { 11, 12, 13 }));
+    Check("盤の外にはみ出すと置けない", Shapes.PointsFor(5, "sanren", 0, 2, 0) == null);
+    Check("対称石は天元の反対側", Shapes.PointsFor(5, "taisho", 0, 0, 0).SequenceEqual(new[] { 0, 24 }));
+    Check("対称石を天元に置くと1つ", Shapes.PointsFor(5, "taisho", 0, 2, 2).Length == 1);
+}
+
+// ---- 取り
+{
+    var b = FromRows(
+        ".x...",
+        "xo...",
+        ".x...",
+        ".....",
+        ".....");
+    var res = Capture.PlaceStones(b, Colors.P, new[] { At(b, 1, 2) }, null);
+    Check("アタリの石を取る", res.Captured.SequenceEqual(new[] { At(b, 1, 1) }) && res.Board[At(b, 1, 1)] == Colors.Empty);
+    Check("元の盤は変わらない", b[At(b, 1, 1)] == Colors.C);
+
+    var b3 = FromRows(
+        ".x...",
+        "x....",
+        ".....",
+        ".....",
+        ".....");
+    var r3 = Capture.PlaceStones(b3, Colors.C, new[] { 0 }, null);
+    Check("自殺手は自分の石が取られる", r3.Lost.SequenceEqual(new[] { 0 }) && r3.Board[0] == Colors.Empty);
+
+    // 取られない石
+    var meta = new StoneMeta();
+    meta.Set(At(b, 1, 1), new StoneRec { Perm = true });
+    var r4 = Capture.PlaceStones(b, Colors.P, new[] { At(b, 1, 2) }, meta);
+    Check("杭は取られない", r4.Captured.Count == 0 && r4.Board[At(b, 1, 1)] == Colors.C && r4.Events.Count == 1 && r4.Events[0].Type == BoardEventType.Guard);
+
+    // 鎧は1回だけ守る
+    var meta2 = new StoneMeta();
+    meta2.Set(At(b, 1, 1), new StoneRec { Armor = true, Label = "鎧" });
+    var r5 = Capture.PlaceStones(b, Colors.P, new[] { At(b, 1, 2) }, meta2);
+    Check("鎧は1回守る", r5.Captured.Count == 0 && r5.Meta.Get(At(b, 1, 1)).Armor == false && r5.Meta.Get(At(b, 1, 1)).Label == "");
+    Check("元の meta は変わらない", meta2.Get(At(b, 1, 1)).Armor);
+}
+
+// ---- 取った手は自殺手にならない
+{
+    var b = FromRows(
+        "...ox",
+        "...xo",
+        "...xo",
+        "....x",
+        ".....");
+    // (1,4)杭-(2,4) の連の最後の呼吸点は (0,4)。そこに黒がある形で、(0,4) の黒を置いた直後を確かめる
+    b[At(b, 0, 4)] = Colors.Empty;
+    var meta = new StoneMeta();
+    meta.Set(At(b, 1, 4), new StoneRec { Perm = true, Label = "杭" });
+    var r = Capture.PlaceStones(b, Colors.P, new[] { At(b, 0, 4) }, meta);
+    Check("連の端の杭の隣を埋めて取る: 杭以外は取られる", r.Captured.SequenceEqual(new[] { At(b, 2, 4) }));
+    Check("連の端の杭の隣を埋めて取る: 置いた石は残る", r.Lost.Count == 0 && r.Board[At(b, 0, 4)] == Colors.P);
+    var b2 = FromRows(
+        "...o.",
+        "...xo",
+        "....x",
+        ".....",
+        ".....");
+    var meta2 = new StoneMeta();
+    meta2.Set(At(b2, 1, 4), new StoneRec { Perm = true, Label = "杭" });
+    var r2 = Capture.PlaceStones(b2, Colors.P, new[] { At(b2, 0, 4) }, meta2);
+    Check("何も取れない手は自殺手のまま", r2.Lost.SequenceEqual(new[] { At(b2, 0, 4) }));
+}
+
+// ---- 地の計算
+{
+    var b = FromRows(
+        ".x.o.",
+        ".x.o.",
+        ".x.o.",
+        ".x.o.",
+        ".x.o.");
+    var s = Capture.AreaScore(b);
+    Check("地: プレイヤー 10", s.P == 10);
+    Check("地: CPU 10", s.C == 10);
+    b.Cursed = new HashSet<int> { At(b, 0, 2) };
+    s = Capture.AreaScore(b);
+    Check("呪われた点はプレイヤーの地", s.P == 11 && s.C == 10);
+}
+
+// ---- 試作と同じ結果になるか
+string FindVectors()
+{
+    var dir = new DirectoryInfo(AppContext.BaseDirectory);
+    for (; dir != null; dir = dir.Parent)
+    {
+        var f = Path.Combine(dir.FullName, "Tools", "Vectors", "core_vectors.json");
+        if (File.Exists(f))
+        {
+            return f;
+        }
+    }
+
+    var cwd = Path.Combine(Directory.GetCurrentDirectory(), "Tools", "Vectors", "core_vectors.json");
+    return File.Exists(cwd) ? cwd : null;
+}
+
+RogueBoard Parse(int n, string cells)
+{
+    var b = new RogueBoard(n);
+    for (int i = 0; i < cells.Length; i++)
+    {
+        b[i] = cells[i] - '0';
+    }
+
+    return b;
+}
+
+bool Flag(JsonElement o, string name) => o.TryGetProperty(name, out var v) && v.GetBoolean();
+
+StoneMeta ParseMeta(JsonElement e)
+{
+    if (e.ValueKind == JsonValueKind.Null)
+    {
+        return null;
+    }
+
+    var m = new StoneMeta();
+    foreach (var item in e.EnumerateArray())
+    {
+        var r = item.GetProperty("rec");
+        m.Set(item.GetProperty("p").GetInt32(), new StoneRec
+        {
+            Perm = Flag(r, "perm"),
+            Kusabi = Flag(r, "kusabi"),
+            Armor = Flag(r, "armor"),
+            Konjo = Flag(r, "konjo"),
+            Shield = Flag(r, "shield"),
+            Doll = Flag(r, "doll"),
+            Seed = Flag(r, "seed"),
+            Bomb = Flag(r, "bomb"),
+            Kekkai = Flag(r, "kekkai"),
+            Dodai = Flag(r, "dodai"),
+            Trap = r.TryGetProperty("trap", out var t) ? t.GetString() : null,
+            Label = r.TryGetProperty("label", out var l) ? l.GetString() : "",
+            Seq = r.GetProperty("seq").GetInt32(),
+            KonjoUntil = r.GetProperty("konjoUntil").GetInt32(),
+            ShieldUntil = r.GetProperty("shieldUntil").GetInt32(),
+        });
+    }
+
+    return m;
+}
+
+string MetaKey(StoneMeta m)
+{
+    if (m == null)
+    {
+        return "null";
+    }
+
+    return string.Join(";", m.All.OrderBy(kv => kv.Key).Select(kv =>
+    {
+        var r = kv.Value;
+        return $"{kv.Key}:{(r.Perm ? "P" : "")}{(r.Kusabi ? "K" : "")}{(r.Armor ? "A" : "")}{(r.Konjo ? "J" : "")}{(r.Shield ? "S" : "")}{(r.Doll ? "D" : "")}{(r.Seed ? "E" : "")}{(r.Bomb ? "B" : "")}{(r.Kekkai ? "Q" : "")}{(r.Dodai ? "T" : "")}/{r.Trap}/{r.Label}/{r.Seq}/{r.KonjoUntil}/{r.ShieldUntil}";
+    }));
+}
+
+int[] Ints(JsonElement e) => e.EnumerateArray().Select(x => x.GetInt32()).ToArray();
+
+bool SameResult(ResolveResult got, JsonElement want, out string why)
+{
+    why = "";
+    if (got.Board.Key() != want.GetProperty("board").GetString())
+    {
+        why = "盤";
+    }
+    else if (!got.Captured.SequenceEqual(Ints(want.GetProperty("captured"))))
+    {
+        why = "取った石";
+    }
+    else if (!got.Lost.SequenceEqual(Ints(want.GetProperty("lost"))))
+    {
+        why = "取られた石";
+    }
+    else if (MetaKey(got.Meta) != MetaKey(ParseMeta(want.GetProperty("meta"))))
+    {
+        why = "石の状態";
+    }
+    else if (!got.Events.Select(e => e.ToString()).SequenceEqual(want.GetProperty("events").EnumerateArray().Select(x => x.GetString())))
+    {
+        why = "出来事";
+    }
+
+    return why == "";
+}
+
+var vectorsPath = FindVectors();
+Check("照合用のデータ（Tools/Vectors/core_vectors.json）がある", vectorsPath != null);
+if (vectorsPath != null)
+{
+    using var doc = JsonDocument.Parse(File.ReadAllText(vectorsPath));
+    var v = doc.RootElement;
+
+    foreach (var kv in v.GetProperty("orients").EnumerateObject())
+    {
+        var set = Shapes.Orients(kv.Name);
+        var all = kv.Value.GetProperty("all").EnumerateArray().ToArray();
+        bool ok = set.Unique.Count == kv.Value.GetProperty("unique").GetInt32() && set.All.Count == all.Length;
+        for (int i = 0; ok && i < all.Length; i++)
+        {
+            var o = set.All[i];
+            var cells = all[i].GetProperty("cells").EnumerateArray().Select(c => (c[0].GetInt32(), c[1].GetInt32())).ToArray();
+            ok = o.AnchorRow == all[i].GetProperty("ar").GetInt32() && o.AnchorCol == all[i].GetProperty("ac").GetInt32()
+                && cells.SequenceEqual(Enumerable.Range(0, o.Count).Select(k => (o.Rows[k], o.Cols[k])));
+        }
+
+        Check("形の向き（試作と同じ）: " + kv.Name, ok);
+    }
+
+    int k = 0;
+    foreach (var c in v.GetProperty("place").EnumerateArray())
+    {
+        int n = c.GetProperty("n").GetInt32();
+        var pts = Shapes.PointsFor(n, c.GetProperty("key").GetString(), c.GetProperty("oi").GetInt32(), c.GetProperty("r").GetInt32(), c.GetProperty("c").GetInt32());
+        Check($"置く点（試作と同じ） #{k}", pts != null && pts.SequenceEqual(Ints(c.GetProperty("pts"))));
+        var res = Capture.PlaceStones(Parse(n, c.GetProperty("board").GetString()), c.GetProperty("color").GetInt32(), Ints(c.GetProperty("pts")), ParseMeta(c.GetProperty("meta")));
+        Check($"石を置く（試作と同じ） #{k}: {(SameResult(res, c.GetProperty("result"), out var why) ? "" : why)}", why == "");
+        k++;
+    }
+
+    k = 0;
+    foreach (var c in v.GetProperty("mutate").EnumerateArray())
+    {
+        int n = c.GetProperty("n").GetInt32();
+        var changes = c.GetProperty("changes").EnumerateArray().Select(x => (x[0].GetInt32(), x[1].GetInt32())).ToArray();
+        var res = Capture.MutateAndResolve(Parse(n, c.GetProperty("board").GetString()), c.GetProperty("color").GetInt32(), (nb, m) =>
+        {
+            var t = new List<int>();
+            foreach (var (p, val) in changes)
+            {
+                nb[p] = val;
+                if (m != null && val == 0)
+                {
+                    m.Remove(p);
+                }
+
+                t.Add(p);
+            }
+
+            return t;
+        }, ParseMeta(c.GetProperty("meta")));
+        Check($"盤を書き換える（試作と同じ） #{k}: {(SameResult(res, c.GetProperty("result"), out var why) ? "" : why)}", why == "");
+        k++;
+    }
+
+    k = 0;
+    foreach (var c in v.GetProperty("dead").EnumerateArray())
+    {
+        int n = c.GetProperty("n").GetInt32();
+        var res = Capture.CaptureIfDead(Parse(n, c.GetProperty("board").GetString()), ParseMeta(c.GetProperty("meta")), c.GetProperty("p").GetInt32());
+        Check($"守りが切れた石を取る（試作と同じ） #{k}: {(SameResult(res, c.GetProperty("result"), out var why) ? "" : why)}", why == "");
+        k++;
+    }
+
+    k = 0;
+    foreach (var c in v.GetProperty("area").EnumerateArray())
+    {
+        var b = Parse(c.GetProperty("n").GetInt32(), c.GetProperty("board").GetString());
+        var cursed = Ints(c.GetProperty("cursed"));
+        if (cursed.Length > 0)
+        {
+            b.Cursed = new HashSet<int>(cursed);
+        }
+
+        var s = Capture.AreaScore(b);
+        Check($"地の計算（試作と同じ） #{k}", s.P == c.GetProperty("p").GetInt32() && s.C == c.GetProperty("c").GetInt32()
+            && string.Concat(s.Owner.Select(o => o.ToString())) == c.GetProperty("owner").GetString());
+        k++;
+    }
+}
+
+Console.WriteLine($"成功 {passed}、失敗 {failed}");
+return failed == 0 ? 0 : 1;

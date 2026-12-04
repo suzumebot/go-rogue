@@ -136,11 +136,17 @@ function placeStones(b, color, pts, meta0) {
   const meta = meta0 ? new Map(meta0) : null;
   for (const p of pts) nb.cells[p] = color;
   const done = new Set();
+  // 石を取った連のうち、守られて残った石（杭・鎧・根性・盾、人形が身代わりになった残り）
+  const fought = new Set();
   for (const p of pts) for (const q of nbrs(nb.n, p)) {
     if (nb.cells[q] === opp && !done.has(q)) {
       const g = group(nb, q);
       g.stones.forEach(s => done.add(s));
-      if (g.libs === 0) captured.push(...removeGroup(nb, g.stones, meta, events));
+      if (g.libs === 0) {
+        const removed = removeGroup(nb, g.stones, meta, events);
+        captured.push(...removed);
+        if (removed.length) g.stones.forEach(s => { if (nb.cells[s] === opp) fought.add(s); });
+      }
     }
   }
   const done2 = new Set();
@@ -148,7 +154,8 @@ function placeStones(b, color, pts, meta0) {
     if (nb.cells[p] !== color || done2.has(p)) continue;
     const g = group(nb, p);
     g.stones.forEach(s => done2.add(s));
-    if (g.libs === 0) lost.push(...removeGroup(nb, g.stones, meta, events));
+    // 相手の石を取った連は自殺手にならない（取った連の残りの石に接していれば、呼吸点がなくても残る）
+    if (g.libs === 0 && !g.stones.some(s => nbrs(nb.n, s).some(q => fought.has(q)))) lost.push(...removeGroup(nb, g.stones, meta, events));
   }
   return { board: nb, captured, lost, meta, events };
 }

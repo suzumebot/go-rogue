@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Unity のゲームロジック（../../go-rogue/Assets/Scripts/Logic）を、ツールから使うためのライブラリ。
+    Unity 2022.3 に合わせて C# 9 までの書き方に限る（それ以降の書き方はビルドエラーになる）。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- 別の版の .NET しかない時: -p:ToolsTfm=net8.0 -->
+    <TargetFramework Condition="'$(ToolsTfm)' != ''">$(ToolsTfm)</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>GoRogue.Game</RootNamespace>
+    <AssemblyName>GoRogue.Game.Logic</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../go-rogue/Assets/Scripts/Logic/**/*.cs" />
+  </ItemGroup>
+
+</Project>

@@ -493,14 +493,15 @@ function previewSimple(p) {
   if (game.history.has(boardKey(res.board))) return { bad: "同じ盤面に戻るので打てない（コウ）", pts: [p] };
   return { pts: [p], placed: [p], res, rem: remaining3(res.board) };
 }
-// 歩石：動かす石を選んでから、隣の空き点へ
+// 歩石：動かす石を選んでから、同じ行か列の空き点へ（間に石があってもよい）
+function sameLine(a, p) { const n = game.n; return a !== p && (Math.floor(a / n) === Math.floor(p / n) || a % n === p % n); }
 function previewMove(p) {
-  if (game.moveFrom < 0) {
+  if (game.moveFrom < 0 || (game.board.cells[p] === P && p !== game.moveFrom)) {
     if (game.board.cells[p] !== P) return { bad: "動かす自分の石を押す", pts: [] };
     return { pick: p, pts: [] };
   }
   const a = game.moveFrom;
-  if (!neighbors(a).includes(p)) return { bad: "動かした石の上下左右の空き点を押す", pts: [] };
+  if (!sameLine(a, p)) return { bad: "動かす石と同じ行か列の空き点を押す", pts: [] };
   if (game.board.cells[p] !== EMPTY) return { bad: "石が重なる", pts: [p], occ: [p] };
   const res = mutateAndResolve(game.board, P, (nb, m) => {
     nb.cells[a] = EMPTY; nb.cells[p] = P;
@@ -661,7 +662,7 @@ function canPlaceAnywhere(card) {
   if (def.action === "kumotsu") return game.hand.length > 1;
   if (def.action === "kuzushi") return game.board.cells.some(v => v === P);
   if (def.action === "kinshi") { const b = cpuBan(); return game.board.cells.some((v, q) => v === EMPTY && !b.has(q)); }
-  if (def.action === "ayumi") return game.board.cells.some((v, p) => v === P && neighbors(p).some(q => game.board.cells[q] === EMPTY));
+  if (def.action === "ayumi") return game.board.cells.some((v, p) => v === P && game.board.cells.some((w, q) => w === EMPTY && sameLine(p, q)));
   return placementsIn(game.board, shapeOfCard(card), null).length > 0;
 }
 function playerPlace() {
@@ -669,7 +670,7 @@ function playerPlace() {
   if (game.rendan) return rendanSecond();
   if (game.sel < 0) return;
   const pv0 = preview(game.cursor);
-  if (pv0 && pv0.pick !== undefined) { game.moveFrom = pv0.pick; game.cursor = -1; game.msg = "歩石：動かす先（上下左右の空き点）を押す"; renderGame(); return; }
+  if (pv0 && pv0.pick !== undefined) { game.moveFrom = pv0.pick; game.cursor = -1; game.msg = "歩石：動かす先（同じ行か列の空き点）を押す。ほかの自分の石を押すと選び直せる"; renderGame(); return; }
   // 散弾石：3×3の空き点からランダムに3つ
   let pv = pv0;
   if (pv && pv.sandan) {
@@ -739,7 +740,7 @@ function playerPlace() {
     game.rendan = false;
     game.msg += " 予約石：予約できる点がない。";
   }
-  if (!(!wasSingle && def.effect === "hayauchi")) game.actionsLeft--;
+  if (!(!wasSingle && (def.effect === "hayauchi" || def.action === "ayumi"))) game.actionsLeft--;
   afterPlayer();
 }
 function rendanSecond() {
@@ -776,7 +777,7 @@ function applyAcroEffect(card, pv) {
   if (pv.conv && pv.conv.length) fxFlip(pv.conv);
   if (pv.conv && pv.conv.length) note += def.effect === "irekae" ? "相手の石と入れ替えた。" : `相手の石を${pv.conv.length}つ自分の色に変えた。`;
   if (def.effect === "sandan") note += `散弾石：${pv.placed.length}か所に置いた。`;
-  if (def.action === "ayumi") note += "歩石：石を動かした。";
+  if (def.action === "ayumi") { game.hayauchiCont = true; note += "歩石：石を動かした（3手に数えない。続けて打てる）。"; }
   if (pv.kuzushi !== undefined) note += "崩し石：自分の石を1つ取り除いた。";
   if (pv.kinshi !== undefined) { game.noEntry.add(pv.kinshi); note += "立入禁止石：この局の間、CPUはその点に置けない。"; }
   if (pv.dodaiAt !== undefined) note += `土台石：上下左右に${pv.placed.length}つ置いた。`;
@@ -1724,6 +1725,7 @@ function renderGame(finalView) {
   $("#g-btns").innerHTML = g.over ? `<button class="main" id="b-next">次へ</button>` :
     `<button id="b-rot" ${dis}>回転<i class="kh"> R</i></button><button id="b-flip" ${dis}>反転<i class="kh"> F</i></button><button id="b-single" class="${g.single ? "on" : ""}" title="${resInfo().tip}" ${dis || g.rendan || (g.reserve <= 0 && !g.single) ? "disabled" : ""}>${resInfo().btn}<i class="kh"> Q</i></button><button id="b-pass" ${dis}>パス<i class="kh"> P</i></button>${g.sel >= 0 && !g.single && CARDS[g.hand[g.sel].key].action === "kumotsu" ? `<button id="b-place" class="main" ${dis}>使う</button>` : `<button id="b-place" class="main" ${dis || g.cursor < 0 || (g.sel < 0 && !g.rendan) ? "disabled" : ""}>置く</button>`}`;
   $("#g-msg").innerHTML = `<p class="mdesc">${descLine()}</p><p class="mstat">${info || g.msg || ""}</p>`;
+  fitDesc();
   bindGame();
 }
 function metaLabel(rec) {
@@ -1808,7 +1810,21 @@ function descLine() {
   if (game.sel >= 0 && game.hand[game.sel]) return cardDesc(game.hand[game.sel], true);
   return game.over ? "終局" : "手札を選んで、盤に置く（CPUの①②③を押すと説明）";
 }
-function setDesc(html) { const el = $("#g-msg .mdesc"); if (el) el.innerHTML = html; }
+function setDesc(html) { const el = $("#g-msg .mdesc"); if (el) { el.innerHTML = html; fitDesc(); } }
+// 説明が1行に入らないときは折り返す。入りきらなければ文字を小さくし、それでも入らなければ下の行（状況）を隠す
+function fitDesc() {
+  const box = $("#g-msg"), el = box && box.querySelector(".mdesc"), st = box && box.querySelector(".mstat");
+  if (!el) return;
+  box.classList.remove("long", "xlong"); el.style.fontSize = "";
+  if (el.scrollWidth <= el.clientWidth + 1) return;
+  const cs = getComputedStyle(box), room = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const over = () => el.scrollHeight + (st && st.offsetParent ? st.offsetHeight + 2 : 0) > room + 1;
+  box.classList.add("long");
+  for (let fs = 13; fs >= 11 && over(); fs--) el.style.fontSize = fs + "px";
+  if (!over()) return;
+  box.classList.add("xlong"); el.style.fontSize = "";
+  for (let fs = 13; fs >= 11 && over(); fs--) el.style.fontSize = fs + "px";
+}
 // 混ざった形の石の絵（自分の色は塗り、相手の色は白抜き）。向きは oi
 function mixedSvg(key, oi, size = 40) {
   let cells;
