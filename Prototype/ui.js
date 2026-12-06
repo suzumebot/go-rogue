@@ -1321,9 +1321,7 @@ function cpuTurn() {
     game.cpuLastKey = d.fallbackFrom || nerfed ? "normal" : slot.s;
     // ボスの効果つきの石：置く前に守りや爆弾を付けてから取りを判定する
     const fx = !nerfed && !d.fallbackFrom ? slot.fx : null;
-    const kuiFirst = game.cpu.trait === "kuiFirst" && !game.board.cells.some(v => v === C) && !game.kuiDone; // 最初の1手だけ
-    if (kuiFirst) game.kuiDone = true;
-    if (fx === "kui" || fx === "bomb" || fx === "tane" || fx === "bun" || kuiFirst) {
+    if (fx === "kui" || fx === "bomb" || fx === "tane" || fx === "bun") {
       const m0 = new Map(game.meta);
       const rec = fx === "bomb" ? { bomb: true, label: "爆" } : fx === "tane" ? { cgrow: { type: "tane", at: game.cTurn + 2 }, label: "種" } : fx === "bun" ? { cgrow: { type: "bun", next: game.cTurn + 3, left: 3 }, label: "分" } : { perm: true, label: "杭" };
       d.pts.forEach(q => m0.set(q, { ...rec }));

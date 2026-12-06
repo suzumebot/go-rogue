@@ -178,11 +178,9 @@ namespace GoRogue.Game
                 Key = "kuiuchi",
                 Name = "杭打ち",
                 Kind = "ボス",
-                Komi = 4.5,
+                Komi = 6.5,
                 Sel = "loop",
-                Trait = "kuiFirst",
-                TraitDesc = "CPUが最初に置いた石は取られない（杭）",
-                Hint = "最初の石と③の杭石は取られない。取るより、地を囲う",
+                Hint = "③の杭石は取られない。取るより、地を囲う",
                 Patterns = new IReadOnlyList<CpuSlot>[]
                 {
                     new[] { new CpuSlot { S = "normal", R = "全" }, new CpuSlot { S = "niko", R = "相" }, new CpuSlot { S = "normal", R = "自", H = 2, W = 2, Force = true, Fx = "kui" } },

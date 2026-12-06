@@ -158,10 +158,9 @@ const CPUS = {
     patterns: [[sl("keima", "相"), N, sl("tobi", "自")], [N, sl("keima", "自"), sl("sanren", "中", 3, 3)]],
     hint: "桂馬と一間トビで、離れた形を広く打ってくる。③の三連石は中央に来る" },
   // ---- 第1章のボス ----
-  kuiuchi: { name: "杭打ち", kind: "ボス", komi: 4.5, sel: "loop", trait: "kuiFirst",
-    traitDesc: "CPUが最初に置いた石は取られない（杭）",
+  kuiuchi: { name: "杭打ち", kind: "ボス", komi: 6.5, sel: "loop",
     patterns: [[N, sl("niko", "相"), { ...sl("normal", "自", 2, 2), force: true, fx: "kui" }]],
-    hint: "最初の石と③の杭石は取られない。取るより、地を囲う" },
+    hint: "③の杭石は取られない。取るより、地を囲う" },
   banjin: { name: "石積みの番人", kind: "ボス", komi: 6.5, sel: "order", order: [0, 1], hunt: true,
     patterns: [[sl("niko", "自"), N, sl("dango", "自", 3, 4)], [N, sl("niko", "相"), sl("sanren", "自", 3, 3)]],
     hint: "③の団子石は2つ、三連石は3つで止まる。止めた石を取りにくる" },
