@@ -12,7 +12,7 @@ unityroom で公開予定（Unity / WebGL）。題名は未定（リポジトリ
 | `Docs/` | 仕様書（最新版は番号が一番大きい `spec_v*.md`）、作業の進み具合（`progress.md`） |
 | `Common/` | 共通部品（go-common）のコピー。どの版かは `Common/COMMON_VERSION.txt`。**ここは直接直さない** |
 | `Tools/` | このゲーム用のツール。`sync_common.py` で共通部品の版を上げる |
-| `Prototype/` | ブラウザ試作（2026-12-04 版）。ルールの手触りを確かめた元。石のテスト（`Prototype/tests/`、110件）は Unity 版でも同じ結果になるかの確認に使う。直すのは、HTML 版で見つかった不具合を直すときだけ（直したら `python3 build.py` と `python3 tests/run.py`。Unity 版の照合用の答えも `node Tools/Vectors/gen_core.js` で作り直す） |
+| `Prototype/` | ブラウザ試作（2026-12-04 版）。ルールの手触りを確かめた元。石のテスト（`Prototype/tests/`、111件）は Unity 版でも同じ結果になるかの確認に使う。直すのは、HTML 版で見つかった不具合を直すときだけ（直したら `python3 build.py` と `python3 tests/run.py`。Unity 版の照合用の答えも `node Tools/Vectors/gen_core.js` で作り直す） |
 | `go-rogue/` | Unity プロジェクト本体（Unity 2022.3.62f3、URP 2D、WebGL）。Unity Hub で開くときはこのフォルダを指定する |
 
 ## 共通部品の版を上げる

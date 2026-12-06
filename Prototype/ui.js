@@ -1,7 +1,7 @@
 // ===== 画面と挑戦の流れ =====
 {
 const $ = s => document.querySelector(s);
-const rng = makeRng(Date.now() % 2147483647);
+let rng = makeRng(Date.now() % 2147483647); // 照合用の答えを作るとき（Tools/Vectors）は種を決めて作り直す
 const pick = a => a[Math.floor(rng() * a.length)];
 let run = null, game = null;
 
@@ -1079,17 +1079,23 @@ function endPlayerTurn() {
     }
     if (rec.grow && rec.grow.left > 0) {
       const g = rec.grow, n = game.n;
+      // 一番先の石が取られていたら、元の石から自分の石がつながっている先から伸びる（取られた跡に置かれた相手の石を飛び越えない）
+      let tip = g.tip;
+      if (game.board.cells[tip] !== P) {
+        tip = p;
+        if (g.type === "nobi") for (let q = step(p, g.dir); q >= 0 && game.board.cells[q] === P; q = step(q, g.dir)) tip = q;
+      }
       let next = -1;
       if (g.type === "nobi") {
-        const r = Math.floor(g.tip / n), c = g.tip % n;
+        const r = Math.floor(tip / n), c = tip % n;
         const [dr, dc] = [[-1, 0], [0, 1], [1, 0], [0, -1]][g.dir];
         const rr = r + dr, cc = c + dc;
         if (rr >= 0 && rr < n && cc >= 0 && cc < n) next = rr * n + cc;
       } else {
-        const cand = neighbors(g.tip).filter(q => game.board.cells[q] === EMPTY);
+        const cand = neighbors(tip).filter(q => game.board.cells[q] === EMPTY);
         if (cand.length) next = pick(cand);
       }
-      if (next >= 0 && autoPlace(next, g.tip, g.type === "nobi" ? "伸び石" : "蔓石")) {
+      if (next >= 0 && autoPlace(next, tip, g.type === "nobi" ? "伸び石" : "蔓石")) {
         const r2 = game.meta.get(p);
         if (r2) game.meta.set(p, { ...r2, grow: { ...g, tip: next, left: g.left - 1 } });
         game.autoNote += g.type === "nobi" ? "伸び石が伸びた。" : "蔓石が伸びた。";

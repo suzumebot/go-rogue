@@ -6,7 +6,7 @@
 |---|---|
 | `GameLogic/` | ゲームのロジックをビルドするライブラリ |
 | `LogicTests/` | ロジックのテスト（手で書いたテストと、試作と同じ結果になるかの照合） |
-| `Vectors/` | 試作（`Prototype/core.js`）で作った照合用の答え（取りと地: `core_vectors.json`、範囲・CPU の1手・乱数: `cpu_vectors.json`）と、それを作るスクリプト（`gen_core.js`・`gen_cpu.js`）。試作の data.js から Unity 版のデータ（`Logic/Data/GameData.Generated.cs`）を作るスクリプト（`gen_data.js`） |
+| `Vectors/` | 試作（`Prototype/core.js`）で作った照合用の答え（取りと地: `core_vectors.json`、範囲・CPU の1手・乱数: `cpu_vectors.json`、プレイヤーの手番: `match_vectors.json`）と、それを作るスクリプト（`gen_core.js`・`gen_cpu.js`・`gen_match.py`。gen_match.py は Python の playwright で試作をブラウザで動かす）。試作の data.js から Unity 版のデータ（`Logic/Data/GameData.Generated.cs`）を作るスクリプト（`gen_data.js`） |
 | `sync_common.py` | 共通部品（go-common）の版を上げる |
 
 ## ロジックのテスト

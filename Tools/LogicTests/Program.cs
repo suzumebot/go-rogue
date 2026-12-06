@@ -366,5 +366,12 @@ if (cpuVectors != null)
     CpuVectorTests.Run(cpuVectors, Check);
 }
 
+var matchVectors = FindVectors("match_vectors.json");
+Check("照合用のデータ（Tools/Vectors/match_vectors.json）がある", matchVectors != null);
+if (matchVectors != null)
+{
+    MatchVectorTests.Run(matchVectors, Check);
+}
+
 Console.WriteLine($"成功 {passed}、失敗 {failed}");
 return failed == 0 ? 0 : 1;
