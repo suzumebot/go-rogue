@@ -192,4 +192,17 @@ namespace GoRogue.Game
             return pts;
         }
     }
+
+    /// <summary>形の名前（試作 core.js の SHAPE_NAME）</summary>
+    public static class ShapeNames
+    {
+        static readonly Dictionary<string, string> Names = new Dictionary<string, string>
+        {
+            { "normal", "普通" }, { "niko", "二子石" }, { "tobi", "一間トビ石" }, { "keima", "桂馬石" }, { "sanren", "三連石" },
+            { "L", "L石" }, { "T", "T石" }, { "S", "S石" }, { "dango", "団子石" }, { "juji", "十字石" }, { "kuchi", "口石" }, { "naname", "斜め三子" },
+            { "kyushi", "九子石" }, { "ishigaki", "石垣石" }, { "taisho", "対称石" }, { "onaname", "大斜め石" },
+        };
+
+        public static string Of(string key) => Names.TryGetValue(key, out var s) ? s : key;
+    }
 }

@@ -32,6 +32,8 @@ namespace GoRogue.Game
         public bool Kekkai;
         /// <summary>土台石</summary>
         public bool Dodai;
+        /// <summary>偽の石（逆オレオ。CPU の色だが、CPU の石がつながるとその連があなたの色に変わる）</summary>
+        public bool Fake;
         /// <summary>盤上の印（1文字）。なければ空</summary>
         public string Label = "";
         /// <summary>置いた順の番号</summary>

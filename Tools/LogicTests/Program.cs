@@ -168,19 +168,19 @@ int At(RogueBoard b, int r, int c) => r * b.N + c;
 }
 
 // ---- 試作と同じ結果になるか
-string FindVectors()
+string FindVectors(string name = "core_vectors.json")
 {
     var dir = new DirectoryInfo(AppContext.BaseDirectory);
     for (; dir != null; dir = dir.Parent)
     {
-        var f = Path.Combine(dir.FullName, "Tools", "Vectors", "core_vectors.json");
+        var f = Path.Combine(dir.FullName, "Tools", "Vectors", name);
         if (File.Exists(f))
         {
             return f;
         }
     }
 
-    var cwd = Path.Combine(Directory.GetCurrentDirectory(), "Tools", "Vectors", "core_vectors.json");
+    var cwd = Path.Combine(Directory.GetCurrentDirectory(), "Tools", "Vectors", name);
     return File.Exists(cwd) ? cwd : null;
 }
 
@@ -357,6 +357,13 @@ if (vectorsPath != null)
             && string.Concat(s.Owner.Select(o => o.ToString())) == c.GetProperty("owner").GetString());
         k++;
     }
+}
+
+var cpuVectors = FindVectors("cpu_vectors.json");
+Check("照合用のデータ（Tools/Vectors/cpu_vectors.json）がある", cpuVectors != null);
+if (cpuVectors != null)
+{
+    CpuVectorTests.Run(cpuVectors, Check);
 }
 
 Console.WriteLine($"成功 {passed}、失敗 {failed}");

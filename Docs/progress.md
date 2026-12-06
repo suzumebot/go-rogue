@@ -4,6 +4,12 @@
 
 ## これまで
 
+- 2026-12-04 **移植ステップ2b: 範囲・置き方・評価・CPU の1手・乱数**
+  - 試作 core.js の残りを移した: 乱数（Rng。試作と同じ xorshift なので、同じ種なら同じ並び）、③の範囲の候補と予告する範囲（CpuCore.RangeCandidates・ComputeRange）、
+    置き方の一覧（PlacementsIn）、盤面の評価（Evaluate）、CPU の1手（Decide: パス・投了・形が置けないときの普通の石・自分の③を狭めない・罠を避ける・止めた石を取りにいく）
+  - Tools/Vectors/gen_cpu.js と cpu_vectors.json で試作と照合（乱数・並べ替え・置き方 150・範囲 300・評価 150・CPU の1手 250）。成功 2950・失敗 0
+  - これで core.js はすべて移った。次は ui.js の中のルール（特殊石の効果・手札・CPU の手番の流れ）
+
 - 2026-12-04 **移植ステップ2a: データ**
   - データの持ち方を「C# のコード」に決めた。Tools/Vectors/gen_data.js が Prototype/data.js から Logic/Data/GameData.Generated.cs を作る（石 71・CPU 24・章 4・難易度・キャラ・説明文）
   - 型は Logic/Data/DataTypes.cs、キーで引くのは GameData.Card・GameData.Cpu。LogicTests にデータの整合のテストを追加（成功 1772・失敗 0）
