@@ -1,0 +1,19 @@
+{
+    "name": "GoRogue.Game",
+    "rootNamespace": "GoRogue.Game",
+    "references": [
+        "GoRogue.Game.Logic",
+        "GoCommon.Fx",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

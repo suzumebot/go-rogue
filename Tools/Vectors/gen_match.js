@@ -49,6 +49,7 @@ const GEN = (() => {
     passCount: game.passCount, passed: !!game.playerPassedCounted, idle: game.idle || 0, moves: game.moves,
     over: !!game.over, busy: !!game.busy, keepModal: keepModalOpen(), inkyoNote: game.inkyoNote || "",
     slot: game.slot, patIdx: game.patIdx, phase2: !!game.phase2,
+    last: game.last ? [game.last.color, ...game.last.pts] : null, patCount: game.patCount || 0, orderPos: game.orderPos || 0, cpuLastKey: game.cpuLastKey || "",
   });
   const modalEl = () => document.querySelector("#modal");
   const keepModalOpen = () => !modalEl().hidden && modalEl().innerHTML.includes("先送り石");
@@ -82,6 +83,7 @@ const GEN = (() => {
     const n = rp([5, 5, 7, 9]);
     const chara = rp(["mason", "acro", "tact"]);
     run.chara = CHARACTERS.find(c => c.key === chara);
+    run.diff = ri(3);
     const cpuKey = rp(Object.keys(CPUS)), cpu = CPUS[cpuKey];
     Object.assign(game, { cpuKey, cpu, n, komi: cpu.komi });
     const b = newBoard(n);
@@ -120,6 +122,8 @@ const GEN = (() => {
     });
     const md = game.phase2 ? cpu.phase2 : cpu;
     game.patIdx = ri(md.patterns.length);
+    game.patCount = 1 + ri(4); game.orderPos = ri(3);
+    if (rnd() < 0.3) game.last = { color: 1 + ri(2), pts: [ri(n * n)] };
     game.mimicKey = cpu.trait === "mimic" && rnd() < 0.5 ? rp(SHAPE_KEYS) : null;
     for (const c of [1, 2]) for (let p = 0; p < n * n; p++) if (b.cells[p] === c && rnd() < 0.1) game.lastPts[c].push(p);
     game.range3 = null; game.range3V = null;
@@ -130,7 +134,7 @@ const GEN = (() => {
     game.blocked3 = game.range3 ? remaining3(game.board) === 0 : false;
     const seed = 1 + ri(2e9);
     rng = makeRng(seed);
-    return { chara, cpuKey, seed, cpuLastKey: game.cpuLastKey || "", komi: game.komi };
+    return { chara, cpuKey, seed, cpuLastKey: game.cpuLastKey || "", komi: game.komi, diff: run.diff };
   }
 
   // 1手を選んで打つ。打った手の記録を返す（打つ手がなければ null）
@@ -144,6 +148,8 @@ const GEN = (() => {
     }
     modalEl().hidden = true;
     if (game.over) return null;
+    // CPU の番（プレイヤーの手のあと）。ときどき、いきなり CPU の番から始める
+    if (game.busy || rnd() < 0.1) { cpuTurn(); return { t: "cpu" }; }
     const k = rnd();
     const i = game.hand.length ? ri(game.hand.length) : -1;
     if (k < 0.08 && i >= 0) { game.busy = false; game.sel = i; playerPass(); return { t: "pass", i }; }
@@ -191,7 +197,7 @@ const GEN = (() => {
       const init = scenario();
       const before = dump();
       const steps = [];
-      const nAct = 1 + ri(4);
+      const nAct = 1 + ri(8);
       for (let j = 0; j < nAct; j++) {
         let a;
         try { a = act(); } catch (e) { a = { t: "error", e: String(e) }; }

@@ -299,6 +299,7 @@ namespace GoRogue.Game
 
             History.Add(res.Board.Key());
             LastPts[color] = pts;
+            Last = new LastMove { Color = color, Pts = pts };
             PassCount = 0;
             Idle = 0;
             Moves++;
@@ -1023,6 +1024,12 @@ namespace GoRogue.Game
                 Msg = (Msg != "" ? Msg + " " : "") + AutoNote;
             }
 
+            if (AutoPts.Count > 0)
+            {
+                var prev = Last != null && Last.Color == Colors.P ? Last.Pts : Array.Empty<int>();
+                Last = new LastMove { Color = Colors.P, Pts = prev.Concat(AutoPts).ToArray() };
+            }
+
             UpdateBlocked3();
         }
 
@@ -1210,6 +1217,7 @@ namespace GoRogue.Game
             ActionsLeft--;
             Sel = -1;
             Cursor = -1;
+            Last = null;
             AfterPlayer();
         }
 
@@ -1347,6 +1355,7 @@ namespace GoRogue.Game
             InkyoNote = "";
             Sel = -1;
             Cursor = -1;
+            Last = null;
             // 3手のうちに数えず、CPU も応じない（そのままあなたの番が続く）
             Msg += " この手は3手に数えない。";
         }

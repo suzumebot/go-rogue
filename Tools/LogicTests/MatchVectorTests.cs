@@ -97,6 +97,9 @@ static class MatchVectorTests
                 }
 
                 break;
+            case "cpu":
+                m.CpuTurn();
+                break;
             case "keep":
                 m.ChooseKeep(I("id") >= 0 ? ById(I("id")) : null);
                 break;
@@ -263,6 +266,15 @@ static class MatchVectorTests
         m.Slot = I("slot");
         m.PatIdx = I("patIdx");
         m.Phase2 = B("phase2");
+        m.Diff = init.GetProperty("diff").GetInt32();
+        m.PatCount = I("patCount");
+        m.OrderPos = I("orderPos");
+        if (b.GetProperty("last").ValueKind != JsonValueKind.Null)
+        {
+            var la = Ints(b.GetProperty("last"));
+            m.Last = new LastMove { Color = la[0], Pts = la.Skip(1).ToArray() };
+        }
+
         return m;
     }
 
@@ -433,6 +445,10 @@ static class MatchVectorTests
             ("slot", m.Slot.ToString()),
             ("patIdx", m.PatIdx.ToString()),
             ("phase2", Bool(m.Phase2)),
+            ("last", m.Last == null ? "null" : IntArr(new[] { m.Last.Color }.Concat(m.Last.Pts))),
+            ("patCount", m.PatCount.ToString()),
+            ("orderPos", m.OrderPos.ToString()),
+            ("cpuLastKey", Str(m.CpuLastKey ?? "")),
         };
         return d;
     }

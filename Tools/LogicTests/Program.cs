@@ -167,6 +167,94 @@ int At(RogueBoard b, int r, int c) => r * b.N + c;
     Check("歩石の説明（新しい効果）", GameData.Card("ayumi").Short.Contains("同じ行か列"));
 }
 
+// ---- 対局を始める・最後まで打つ（エラーなく終局するか）
+{
+    var deck = Enumerable.Range(1, 10).Select(i => new Card { Id = i, Key = i <= 8 ? "normal" : "kui" }).ToList();
+    var m = Match.Create("kuiuchi", "mason", 5, deck, new Rng(1));
+    m.Start();
+    Check("始め: 手札は5枚", m.Hand.Count == 5 && m.ActionsLeft == 3 && m.Next == NextStep.Player);
+    Check("始め: ③の範囲を予告する（杭打ちの③は杭石）", m.Range3 != null);
+    Check("始め: コミの文", m.Msg.Contains("コミ 6.5"));
+
+    var keys = GameData.CardList.Where(c => c.Acquire == null || c.Acquire == "migawari").Select(c => c.Key).ToList();
+    int games = 0, ended = 0;
+    foreach (var cpu in GameData.CpuList)
+    {
+        foreach (var chara in new[] { "mason", "acro", "tact" })
+        {
+            var rng = new Rng((uint)(games * 7919 + 13));
+            var d = Enumerable.Range(1, 14).Select(i => new Card { Id = i, Key = i <= 8 ? "normal" : keys[rng.Int(keys.Count)] }).ToList();
+            int size = GameData.Chapters.First(ch => ch.Normals.Concat(ch.Elites).Concat(ch.Bosses).Contains(cpu.Key)).Size;
+            var g = Match.Create(cpu.Key, chara, size, d, new Rng((uint)(games + 1)));
+            g.Start();
+            games++;
+            for (int step = 0; step < 3000 && !g.Over; step++)
+            {
+                if (g.Next == NextStep.ChooseKeep)
+                {
+                    g.ChooseKeep(null);
+                }
+                else if (g.Next == NextStep.Cpu)
+                {
+                    g.CpuTurn();
+                }
+                else if (g.Rendan != null)
+                {
+                    var pts = Enumerable.Range(0, g.Board.Area).Where(q => g.PreviewSimple(q).Bad == null).ToList();
+                    g.Cursor = pts.Count > 0 ? pts[rng.Int(pts.Count)] : 0;
+                    g.PlayerPlace();
+                    if (g.Rendan != null)
+                    {
+                        g.Rendan = null; // 置けないときは打ち切る（試作のボットと同じ）
+                    }
+                }
+                else
+                {
+                    bool done = false;
+                    for (int t = 0; t < 30 && !done && g.Hand.Count > 0; t++)
+                    {
+                        g.Sel = rng.Int(g.Hand.Count);
+                        g.Oi = rng.Int(8);
+                        int p = rng.Int(g.Board.Area);
+                        var pv = g.Preview(p);
+                        if (pv != null && pv.Bad == null && g.Hand[g.Sel].Def.Action != "kumotsu")
+                        {
+                            g.Cursor = p;
+                            g.PlayerPlace();
+                            done = true;
+                        }
+                    }
+
+                    if (!done)
+                    {
+                        if (g.Hand.Count == 0)
+                        {
+                            g.PlayerTurnStart();
+                        }
+                        else
+                        {
+                            g.Sel = 0;
+                            g.MoveFrom = -1;
+                            g.PlayerPass();
+                        }
+                    }
+                }
+            }
+
+            if (g.Over && g.Result != null)
+            {
+                ended++;
+            }
+            else
+            {
+                Check($"最後まで打てる: {cpu.Key}・{chara}", false);
+            }
+        }
+    }
+
+    Check($"最後まで打てる（{games}局のうち {ended}局が終局）", ended == games);
+}
+
 // ---- 試作と同じ結果になるか
 string FindVectors(string name = "core_vectors.json")
 {
