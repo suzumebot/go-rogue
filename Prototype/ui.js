@@ -1476,11 +1476,12 @@ function drawFrom(pool, n, out) {
 }
 // 報酬の3択：キャラクターの専用石2つ＋共有の石1つ（ボスの報酬が決まっていれば、共有の枠はそれ）
 function rewardCands(type) {
-  const own = Object.keys(CARDS).filter(k => CARDS[k].owner === run.chara.key && rewardOk(k));
+  const br = type === "boss" && CHAPTERS[run.ch].bossReward;
+  // ボスの報酬の石（石垣石は石工の石）が専用の枠と重ならないようにする
+  const own = Object.keys(CARDS).filter(k => CARDS[k].owner === run.chara.key && rewardOk(k) && k !== br);
   const shared = Object.keys(CARDS).filter(k => CARDS[k].owner === "shared" && rewardOk(k));
   const out = [];
   out.push(...drawFrom(own, 2, out));
-  const br = type === "boss" && CHAPTERS[run.ch].bossReward;
   if (br) out.push(br); else out.push(...drawFrom(shared, 1, out));
   // 強敵は「上等」以上、ボスは「逸品」以上を1つ必ず含める（専用の枠を入れ替える）
   const need = type === "elite" ? 2 : type === "boss" ? 3 : 0;

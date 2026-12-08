@@ -10,8 +10,8 @@ using UnityEngine.UI;
 namespace GoRogue.Game
 {
     /// <summary>
-    /// 1局を遊ぶ画面（移植ステップ4。まだ挑戦の流れはなく、「対局の設定」でキャラ・相手・難易度を選んで1局ずつ遊ぶ）。
-    /// ルールはすべて Logic の Match。この画面は Match の状態を描き、押されたことを Match に伝えるだけ。
+    /// 対局の画面と、挑戦の流れ（タイトル・マップ・報酬・修行場は GameController.Run.cs）。
+    /// ルールはすべて Logic の Run と Match。この画面は状態を描き、押されたことを伝えるだけ。
     /// 画面は縦長 1080×1920 の座標で区画ごとの入れ物に組み、横長（1920×1080）の時は入れ物ごと動かして並べ替える（go-climb と同じ。GameController.Layout.cs）。
     ///
     /// 縦長の区画（上から）: 見出し、CPU の帯（名前・①②③・コミ）、得点の行、盤、手札、ボタン、メッセージ。
@@ -58,11 +58,11 @@ namespace GoRogue.Game
         private int _touchPending = -1;
         private bool _cpuRunning;
 
-        // 対局の設定
-        private int _charaIndex;
-        private int _cpuIndex;
-        private int _diffIndex = 1;
-        private uint _seed = 1;
+        // 挑戦
+        private Run _run;
+        private BattleSummary _summary;
+        private TextMeshProUGUI _hp;
+        private Button _menuButton;
 
         private void Awake()
         {
@@ -82,10 +82,9 @@ namespace GoRogue.Game
             }
 
             Theme.SetupFonts();
-            _seed = (uint)System.Environment.TickCount;
             Build();
             Arrange(IsLandscape());
-            OpenSetup();
+            OpenTitle();
         }
 
         private static float BandCenter(float top, float height)
@@ -143,10 +142,12 @@ namespace GoRogue.Game
         private void BuildHeader()
         {
             float cy = BandCenter(HeaderTop, HeaderHeight);
-            _title = Theme.Text(_headerBox, "Title", "囲碁ローグライト（Unity 試作）", 38f, Theme.Ink, TextAlignmentOptions.Left);
-            UiKit.Place(_title.rectTransform, Center, new Vector2(-160f, cy), new Vector2(720f, HeaderHeight));
-            var setup = UiKit.CreateButton("Setup", _headerBox, "対局の設定", 30f, OpenSetup, "se_button");
-            UiKit.Place((RectTransform)setup.transform, Center, new Vector2(400f, cy), new Vector2(240f, 70f));
+            _title = Theme.Text(_headerBox, "Title", "", 36f, Theme.Ink, TextAlignmentOptions.Left);
+            UiKit.Place(_title.rectTransform, Center, new Vector2(-250f, cy), new Vector2(540f, HeaderHeight));
+            _hp = Theme.Text(_headerBox, "Hp", "", 32f, Theme.You, TextAlignmentOptions.Right);
+            UiKit.Place(_hp.rectTransform, Center, new Vector2(170f, cy), new Vector2(300f, HeaderHeight));
+            _menuButton = UiKit.CreateButton("Menu", _headerBox, "メニュー", 30f, OpenMenu, "se_button");
+            UiKit.Place((RectTransform)_menuButton.transform, Center, new Vector2(420f, cy), new Vector2(200f, 70f));
         }
 
         private void BuildBar()
@@ -233,44 +234,25 @@ namespace GoRogue.Game
             get { return _m != null && !_m.Over && _m.Next == NextStep.Player && !_cpuRunning && !OverlayOpen; }
         }
 
-        private void StartBattle()
+        /// <summary>挑戦の対局を始めたあと: 盤を作り直して、対局の画面にする。</summary>
+        private void ShowBattle(Match m)
         {
             CloseOverlay();
             StopAllCoroutines();
             _cpuRunning = false;
             _callout.gameObject.SetActive(false);
-            var chara = GameData.Characters[_charaIndex];
-            var cpu = GameData.CpuList[_cpuIndex];
-            int size = GameData.Chapters.First(ch => ch.Normals.Concat(ch.Elites).Concat(ch.Bosses).Contains(cpu.Key)).Size;
-            var rng = new Rng(_seed++);
-            // 試しの山: 普通の石8枚、キャラの固定の石、キャラの石と共有の石からランダムに6枚
-            var deck = new List<Card>();
-            int id = 1;
-            for (int i = 0; i < 8; i++)
-            {
-                deck.Add(new Card { Id = id++, Key = "normal" });
-            }
-
-            deck.Add(new Card { Id = id++, Key = chara.FixedCard });
-            var pool = GameData.CardList.Where(c => (c.Owner == chara.Key || c.Owner == "shared") && !c.Fixed && c.Acquire == null).ToList();
-            for (int i = 0; i < 6; i++)
-            {
-                deck.Add(new Card { Id = id++, Key = pool[rng.Int(pool.Count)].Key });
-            }
-
-            _m = Match.Create(cpu.Key, chara.Key, size, deck, rng);
-            _m.Diff = _diffIndex;
+            _m = m;
+            _summary = null;
             if (_board != null)
             {
                 Destroy(_board.gameObject);
             }
 
-            _board = BoardView.Create(_boardBox, new Vector2(0f, BandCenter(BoardTop, BoardSide)), BoardSide, size);
+            _board = BoardView.Create(_boardBox, new Vector2(0f, BandCenter(BoardTop, BoardSide)), BoardSide, m.N);
             _board.Pressed += OnBoardPressed;
             _board.Hovered += OnBoardHovered;
             _hover = -1;
             _touchPending = -1;
-            _m.Start();
             AfterStep();
         }
 
@@ -319,6 +301,12 @@ namespace GoRogue.Game
 
         private void OnPlaceButton()
         {
+            if (_m != null && _m.Over && !OverlayOpen)
+            {
+                GoNext(); // 終局の盤を見ている時は「次へ」
+                return;
+            }
+
             if (!Ready)
             {
                 return;
@@ -500,7 +488,9 @@ namespace GoRogue.Game
                 b.interactable = ready;
             }
 
-            _placeButton.GetComponentInChildren<TextMeshProUGUI>().text = SelectedAction == "kumotsu" && m.Rendan == null ? "使う <size=60%>Enter</size>" : "置く <size=60%>Enter</size>";
+            _placeButton.GetComponentInChildren<TextMeshProUGUI>().text = m.Over ? "次へ <size=60%>Enter</size>" : SelectedAction == "kumotsu" && m.Rendan == null ? "使う <size=60%>Enter</size>" : "置く <size=60%>Enter</size>";
+            _placeButton.interactable = ready || (m.Over && _summary != null);
+            RefreshHeader();
 
             // メッセージ: 上段は選んだ石や予告、下段は起きたこと
             string desc = "";
@@ -612,6 +602,12 @@ namespace GoRogue.Game
             if (Input.GetKeyDown(KeyCode.Escape) && OverlayOpen && _overlayClosable)
             {
                 CloseOverlay();
+            }
+
+            if (_m != null && _m.Over && !OverlayOpen && _summary != null && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)))
+            {
+                GoNext();
+                return;
             }
 
             if (!Ready)

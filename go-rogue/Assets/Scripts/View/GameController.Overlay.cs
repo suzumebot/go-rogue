@@ -9,7 +9,7 @@ using UnityEngine.UI;
 namespace GoRogue.Game
 {
     /// <summary>
-    /// 画面の上に出す選択の窓: 対局の設定、策（③の範囲を動かす向き）、仕切り直し石（除外する石）、先送り石（持ち越す石）、結果。
+    /// 画面の上に出す窓（対局の中の選択: 策の向き・仕切り直し石・先送り石）と、窓の部品。挑戦の画面（タイトル・マップ・報酬など）も同じ窓に出す（GameController.Run.cs）。
     /// 中身は開くたびに作り直す（数が少ないので）。
     /// </summary>
     public sealed partial class GameController
@@ -102,41 +102,26 @@ namespace GoRogue.Game
             return b;
         }
 
-        // ---------------------------------------------------------------- 対局の設定
-
-        private void OpenSetup()
+        /// <summary>石の札のボタン（報酬・修行場）: 左にレア度の色、名前、レア度、説明。</summary>
+        private Button OverlayCard(float x, float y, float w, float h, string key, UnityAction onClick, string extra = null)
         {
-            float y = BeginOverlay("対局の設定", 880f, _m != null);
-            y = OverlayText(y, "挑戦の流れ（マップ・報酬）はまだないので、キャラと相手を選んで1局ずつ遊びます。山は普通の石8枚・固定の石・キャラと共有の石からランダムに6枚。", 26f, 90f);
-            y -= 20f;
-            y = OverlayText(y, "キャラ", 30f, 50f);
-            for (int i = 0; i < GameData.Characters.Count; i++)
-            {
-                int index = i;
-                var c = GameData.Characters[i];
-                OverlayButton(-300f + i * 300f, y, 280f, 80f, c.Name, () => { _charaIndex = index; OpenSetup(); }, false, i == _charaIndex);
-            }
-
-            y -= 100f;
-            y = OverlayText(y, "相手", 30f, 50f);
-            var cpu = GameData.CpuList[_cpuIndex];
-            int chapter = GameData.Chapters.ToList().FindIndex(ch => ch.Normals.Concat(ch.Elites).Concat(ch.Bosses).Contains(cpu.Key));
-            OverlayButton(-380f, y, 110f, 80f, "◀", () => { _cpuIndex = (_cpuIndex + GameData.CpuList.Count - 1) % GameData.CpuList.Count; OpenSetup(); });
-            var name = Theme.Text(_panel, "CpuName", $"{cpu.Name}<size=70%>（{cpu.Kind}・{GameData.Chapters[chapter].Name}・{GameData.Chapters[chapter].Size}路）</size>", 32f, Theme.Cpu);
-            UiKit.Place(name.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, y - 40f), new Vector2(620f, 80f));
-            OverlayButton(380f, y, 110f, 80f, "▶", () => { _cpuIndex = (_cpuIndex + 1) % GameData.CpuList.Count; OpenSetup(); });
-            y -= 90f;
-            y = OverlayText(y, cpu.TraitDesc ?? cpu.Hint, 24f, 70f);
-            y -= 10f;
-            y = OverlayText(y, "難易度", 30f, 50f);
-            for (int i = 0; i < GameData.Diffs.Count; i++)
-            {
-                int index = i;
-                OverlayButton(-300f + i * 300f, y, 280f, 80f, GameData.Diffs[i].Name, () => { _diffIndex = index; OpenSetup(); }, false, i == _diffIndex);
-            }
-
-            y -= 120f;
-            OverlayButton(0f, y, 420f, 100f, "開始", StartBattle, true);
+            var def = GameData.Card(key);
+            var b = OverlayButton(x, y, w, h, "", onClick);
+            var bar = UiKit.CreateImage("Rarity", b.transform, Theme.Rarity[Mathf.Clamp(def.Rar, 0, 4)]);
+            UiKit.Place(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(6f, 0f), new Vector2(12f, h - 6f));
+            var name = Theme.Text(b.transform, "Name", $"<b>{def.Name}</b>{extra ?? ""}", 32f, Theme.Ink, TextAlignmentOptions.Top);
+            UiKit.Place(name.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -36f), new Vector2(w - 30f, 56f));
+            name.enableAutoSizing = true;
+            name.fontSizeMin = 18f;
+            name.fontSizeMax = 32f;
+            var rar = Theme.Text(b.transform, "Rar", GameData.RarNames[def.Rar], 22f, Theme.Sub, TextAlignmentOptions.Top);
+            UiKit.Place(rar.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -82f), new Vector2(w - 30f, 30f));
+            var desc = Theme.Text(b.transform, "Desc", def.Desc, 22f, Theme.Sub, TextAlignmentOptions.TopLeft);
+            UiKit.Place(desc.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -100f - (h - 116f) / 2f), new Vector2(w - 34f, h - 116f));
+            desc.enableAutoSizing = true;
+            desc.fontSizeMin = 14f;
+            desc.fontSizeMax = 22f;
+            return b;
         }
 
         // ---------------------------------------------------------------- 策・仕切り直し・先送り
@@ -192,27 +177,6 @@ namespace GoRogue.Game
 
             y -= ((hand.Count + 2) / 3) * 100f + 10f;
             OverlayButton(0f, y, 360f, 84f, "持ち越さない", () => { CloseOverlay(); _m.ChooseKeep(null); AfterStep(); });
-        }
-
-        // ---------------------------------------------------------------- 結果
-
-        private void OpenResult()
-        {
-            var r = _m.Result;
-            if (r == null)
-            {
-                return;
-            }
-
-            string head = r.Win ? "勝ち！" : "負け";
-            string margin = System.Math.Abs(r.Margin).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
-            string body = r.CpuResigned ? "CPU が投了した。" : r.Resigned ? "投了した。" :
-                $"あなた {r.ScoreP}　CPU {r.ScoreC}＋コミ {_m.Komi.ToString(System.Globalization.CultureInfo.InvariantCulture)}　→ {(r.Margin > 0 ? margin + "目勝ち" : margin + "目負け")}";
-            float y = BeginOverlay(head, 420f, true);
-            y = OverlayText(y, body, 32f, 80f);
-            y -= 30f;
-            OverlayButton(-220f, y, 400f, 96f, "同じ相手ともう一度", StartBattle, true);
-            OverlayButton(220f, y, 400f, 96f, "対局の設定", OpenSetup);
         }
     }
 }

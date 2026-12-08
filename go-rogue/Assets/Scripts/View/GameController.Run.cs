@@ -1,0 +1,470 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GoCommon.Fx;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace GoRogue.Game
+{
+    /// <summary>
+    /// 挑戦の流れの画面（試作 ui.js の renderTitle・renderMap・renderReward・restSite・renderEnd など）。
+    /// どれも窓（GameController.Overlay.cs）に出す。後ろには対局の画面（前の対局の盤）が見えている。
+    /// </summary>
+    public sealed partial class GameController
+    {
+        private int _titleChara;
+        private int _titleDiff = 1;
+        private int _titleCh;
+
+        private void RefreshHeader()
+        {
+            if (_run == null)
+            {
+                _title.text = "囲碁ローグライト（仮）";
+                _hp.text = "";
+                return;
+            }
+
+            string where = _run.AtBoss ? "ボス" : $"{_run.Floor + 1}階";
+            _title.text = $"{_run.Chapter.Name}・{where}<size=70%>　{_run.Chara.Name}・{GameData.Diffs[_run.Diff].Name}</size>";
+            _hp.text = $"HP {_run.Hp}/{_run.MaxHp}";
+        }
+
+        // ---------------------------------------------------------------- タイトル
+
+        private void OpenTitle()
+        {
+            _run = null;
+            RefreshHeader();
+            float y = BeginOverlay("囲碁ローグライト（仮）", 1000f, false);
+            y = OverlayText(y, "特殊な石を集めて、5路盤から11路盤へ。CPUの③の大技を止めながら勝ち進む。", 26f, 60f);
+            y = OverlayText(y, "難易度（囲碁としてのCPUの強さ）", 28f, 50f);
+            for (int i = 0; i < GameData.Diffs.Count; i++)
+            {
+                int index = i;
+                OverlayButton(-300f + i * 300f, y, 280f, 76f, GameData.Diffs[i].Name, () => { _titleDiff = index; OpenTitle(); }, false, i == _titleDiff);
+            }
+
+            y -= 86f;
+            y = OverlayText(y, GameData.Diffs[_titleDiff].Desc, 22f, 44f);
+            y = OverlayText(y, "キャラクター", 28f, 50f);
+            for (int i = 0; i < GameData.Characters.Count; i++)
+            {
+                int index = i;
+                var c = GameData.Characters[i];
+                OverlayButton(-300f + i * 300f, y, 280f, 76f, c.Name, () => { _titleChara = index; OpenTitle(); }, false, i == _titleChara);
+            }
+
+            y -= 86f;
+            var chara = GameData.Characters[_titleChara];
+            y = OverlayText(y, $"{chara.Theme}。初期固定：{Match.CardName(chara.FixedCard)}\n{chara.Desc}", 22f, 130f);
+            y = OverlayText(y, "テスト用：開始する章", 24f, 44f);
+            for (int i = 0; i < GameData.Chapters.Count; i++)
+            {
+                int index = i;
+                var ch = GameData.Chapters[i];
+                OverlayButton(-330f + i * 220f, y, 200f, 64f, $"{ch.Name}<size=70%>（{ch.Size}路）</size>", () => { _titleCh = index; OpenTitle(); }, false, i == _titleCh);
+            }
+
+            y -= 90f;
+            OverlayButton(0f, y, 420f, 100f, "はじめる", StartRun, true);
+        }
+
+        private void StartRun()
+        {
+            var rng = new Rng((uint)Environment.TickCount);
+            _run = Run.Start(GameData.Characters[_titleChara], _titleDiff, _titleCh, rng);
+            RefreshHeader();
+            var starters = _run.Starters();
+            float y = BeginOverlay($"{_run.Chara.Name}：最初の専用石を1つ選ぶ", 640f, false);
+            y -= 10f;
+            for (int i = 0; i < starters.Count; i++)
+            {
+                string k = starters[i];
+                OverlayCard(-300f + i * 300f, y, 284f, 460f, k, () => AddCard(k, OpenMap));
+            }
+        }
+
+        // ---------------------------------------------------------------- 石を手に入れる
+
+        /// <summary>石を手に入れる。手に入れたときの効果（合体・錬成・捨て石など）の窓を出してから next へ。</summary>
+        private void AddCard(string key, Action next)
+        {
+            switch (_run.AddCard(key))
+            {
+                case AddCardResult.Gattai:
+                    Notice("合体！", "普通の石2枚が合体して、二子石になった。", next);
+                    break;
+                case AddCardResult.Sanmi:
+                    Notice("三位一体！", "普通の石3枚が合わさって、三連石になった。", next);
+                    break;
+                case AddCardResult.Inkyo:
+                    Notice("隠居石", "普通の石を1枚削除した。", next);
+                    break;
+                case AddCardResult.ChooseRensei:
+                {
+                    float y = BeginOverlay("錬成：二子石2枚を何に変える？", 360f, false);
+                    y -= 20f;
+                    OverlayButton(-200f, y, 340f, 96f, "団子石", () => { _run.ChooseRensei("dango"); next(); }, true);
+                    OverlayButton(200f, y, 340f, 96f, "十字石", () => { _run.ChooseRensei("juji"); next(); }, true);
+                    break;
+                }
+
+                case AddCardResult.ChooseDelete:
+                {
+                    var list = _run.DeleteCandidates();
+                    float y = BeginOverlay("捨て石：削除する石を1つ選ぶ", Mathf.Min(1000f, 300f + 90f * ((list.Count + 2) / 3)), false);
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        var c = list[i];
+                        OverlayButton(-300f + (i % 3) * 300f, y - (i / 3) * 90f, 284f, 78f, c.Label, () => { _run.RemoveCard(c.Id); next(); });
+                    }
+
+                    y -= ((list.Count + 2) / 3) * 90f + 10f;
+                    OverlayButton(0f, y, 360f, 84f, "削除しない", () => next());
+                    break;
+                }
+
+                default:
+                    next();
+                    break;
+            }
+        }
+
+        private void Notice(string title, string body, Action next, string button = "OK")
+        {
+            float y = BeginOverlay(title, 400f, false);
+            y = OverlayText(y, body, 28f, 120f);
+            y -= 20f;
+            OverlayButton(0f, y, 360f, 96f, button, () => next(), true);
+        }
+
+        // ---------------------------------------------------------------- マップ
+
+        private void OpenMap()
+        {
+            RefreshHeader();
+            var ch = _run.Chapter;
+            var boss = GameData.Cpu(_run.CurBoss());
+            int rows = ch.Floors.Count + 1;
+            float y = BeginOverlay($"{ch.Name}<size=70%>　{ch.Size}路盤</size>", Mathf.Min(1000f, 420f + rows * 110f), false);
+            y = OverlayText(y, $"HP {_run.Hp}/{_run.MaxHp}・デッキ {_run.Deck.Count}枚　下の階から順に、1つ選んで進む。", 24f, 50f);
+
+            // 上がボス、下が1階
+            var bossRow = y;
+            bool bossNow = _run.AtBoss;
+            Label(-380f, bossRow, "ボス");
+            var bb = OverlayButton(60f, bossRow, 560f, 90f, boss.Name, () => EnterNode("boss"), bossNow);
+            bb.interactable = bossNow;
+            y -= 110f;
+            for (int f = ch.Floors.Count - 1; f >= 0; f--)
+            {
+                Label(-380f, y, $"{f + 1}階");
+                var opts = ch.Floors[f];
+                float w = opts.Count == 1 ? 560f : 270f;
+                for (int i = 0; i < opts.Count; i++)
+                {
+                    string t = opts[i];
+                    bool now = f == _run.Floor;
+                    bool done = f < _run.Floor && _run.NodeDone.TryGetValue(f, out var d) && d == t;
+                    var b = OverlayButton(opts.Count == 1 ? 60f : -75f + i * 290f, y, w, 90f, (done ? "✓ " : "") + GameData.NodeNames[t], () => EnterNode(t), now);
+                    b.interactable = now;
+                }
+
+                y -= 110f;
+            }
+
+            y = OverlayText(y - 10f, $"この章のボス：{boss.Name}　{boss.TraitDesc ?? ""}\n{boss.Hint}", 22f, 90f);
+            OverlayButton(-200f, y - 10f, 340f, 70f, $"デッキを見る（{_run.Deck.Count}枚）", () => OpenDeck(_run.Deck, OpenMap));
+            OverlayButton(200f, y - 10f, 340f, 70f, "最初からやり直す", ConfirmRestart);
+        }
+
+        private void Label(float x, float y, string text)
+        {
+            var t = Theme.Text(_panel, "Floor", text, 28f, Theme.Sub);
+            UiKit.Place(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(x, y - 45f), new Vector2(120f, 90f));
+        }
+
+        private void EnterNode(string t)
+        {
+            var m = _run.EnterNode(t);
+            if (m == null)
+            {
+                OpenRest();
+                return;
+            }
+
+            ShowBattle(m);
+        }
+
+        private void ConfirmRestart()
+        {
+            float y = BeginOverlay("最初からやり直す？", 380f, true);
+            y = OverlayText(y, "今の挑戦をやめて、タイトルに戻る。", 28f, 80f);
+            y -= 20f;
+            OverlayButton(0f, y, 380f, 96f, "タイトルに戻る", OpenTitle, true);
+        }
+
+        // ---------------------------------------------------------------- 対局のメニューと結果
+
+        private void OpenMenu()
+        {
+            if (_run == null)
+            {
+                return;
+            }
+
+            if (_m == null || _m.Over || _m != _run.Match)
+            {
+                OpenDeck(_run.Deck, null);
+                return;
+            }
+
+            float y = BeginOverlay("メニュー", 620f, true);
+            y -= 10f;
+            OverlayButton(0f, y, 560f, 84f, $"デッキを見る（{_run.Deck.Count}枚）", () => OpenDeck(_run.Deck, null));
+            y -= 100f;
+            OverlayButton(0f, y, 560f, 84f, $"山・捨て札・除外を見る", OpenPiles);
+            y -= 100f;
+            OverlayButton(0f, y, 560f, 84f, "あきらめる（負けにする）", () => { CloseOverlay(); _m.FinishBattle(true, false, false); AfterStep(); });
+            y -= 100f;
+            OverlayButton(0f, y, 560f, 84f, "テスト用：この局を勝ちにする", () => { CloseOverlay(); _m.FinishBattle(false, true, false); AfterStep(); });
+        }
+
+        private void OpenPiles()
+        {
+            // 山の順番は見せない（名前の順に並べる）
+            var draw = _m.Draw.OrderBy(c => c.Key).ToList();
+            float y = BeginOverlay("山・捨て札・除外", 1000f, true);
+            y = PileRow(y, $"山（{draw.Count}枚。順番は見えない）", draw);
+            y = PileRow(y, $"捨て札（{_m.Discard.Count}枚）", _m.Discard);
+            PileRow(y, $"除外（{_m.Exile.Count}枚）", _m.Exile);
+        }
+
+        private float PileRow(float y, string head, List<Card> list)
+        {
+            y = OverlayText(y, head, 26f, 44f);
+            string names = string.Join("、", list.GroupBy(c => c.Label).Select(g => g.Count() > 1 ? $"{g.Key}×{g.Count()}" : g.Key));
+            return OverlayText(y, names == "" ? "なし" : names, 22f, 200f);
+        }
+
+        private void OpenDeck(List<Card> deck, Action back)
+        {
+            var groups = deck.GroupBy(c => c.Label).OrderBy(g => -GameData.Card(g.First().Key).Rar).ToList();
+            float y = BeginOverlay($"デッキ（{deck.Count}枚）", 1000f, back == null);
+            for (int i = 0; i < groups.Count && i < 24; i++)
+            {
+                var g = groups[i];
+                var def = GameData.Card(g.First().Key);
+                var t = Theme.Text(_panel, "Card", $"<color=#{ColorUtility.ToHtmlStringRGB(Theme.Rarity[def.Rar])}>■</color> {g.Key}{(g.Count() > 1 ? " ×" + g.Count() : "")}", 24f, Theme.Ink, TextAlignmentOptions.Left);
+                UiKit.Place(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(-220f + (i % 2) * 440f, y - (i / 2) * 56f - 28f), new Vector2(420f, 52f));
+            }
+
+            if (back != null)
+            {
+                OverlayButton(0f, y - ((Mathf.Min(groups.Count, 24) + 1) / 2) * 56f - 30f, 360f, 84f, "戻る", () => back(), true);
+            }
+        }
+
+        private void OpenResult()
+        {
+            if (_m == null || _m.Result == null || _run == null || _m != _run.Match)
+            {
+                return;
+            }
+
+            if (_summary == null)
+            {
+                _summary = _run.ApplyResult();
+                RefreshHeader();
+            }
+
+            var r = _m.Result;
+            string komi = _m.Komi.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            float y = BeginOverlay(r.Win ? "勝ち" : "負け", 480f, false);
+            y = OverlayText(y, $"あなた {r.ScoreP} ／ CPU {r.ScoreC}＋コミ {komi}", 30f, 56f);
+            y = OverlayText(y, _summary.Line, 28f, 100f);
+            y -= 20f;
+            OverlayButton(-220f, y, 400f, 96f, "盤を見る", () => { CloseOverlay(); _m.Msg = "終局の盤面。「次へ」で進む"; Refresh(); });
+            OverlayButton(220f, y, 400f, 96f, "次へ", GoNext, true);
+        }
+
+        private void GoNext()
+        {
+            if (_summary == null || _run == null)
+            {
+                return;
+            }
+
+            var s = _summary;
+            _summary = null;
+            switch (_run.AfterBattle(s.Win, s.IsBoss))
+            {
+                case AfterBattleStep.GameOver:
+                    OpenEnd(false);
+                    break;
+                case AfterBattleStep.Clear:
+                    OpenEnd(true);
+                    break;
+                case AfterBattleStep.RetryBoss:
+                    Notice("もう一度", $"{_m.Cpu.Name}に再挑戦する。", () => ShowBattle(_run.StartBattle(_run.CurBoss(), "boss")), "挑む");
+                    break;
+                case AfterBattleStep.Reward:
+                    OpenReward(OpenMap);
+                    break;
+                case AfterBattleStep.BossReward:
+                    OpenReward(() =>
+                    {
+                        _run.AdvanceChapter();
+                        RefreshHeader();
+                        Notice("盤が広がった！", $"{_run.Chapter.Name}：{_run.Chapter.Size}路盤へ。HPが全回復した。", OpenMap, "進む");
+                    });
+                    break;
+                default:
+                    OpenMap();
+                    break;
+            }
+        }
+
+        // ---------------------------------------------------------------- 報酬
+
+        private void OpenReward(Action next)
+        {
+            RefreshHeader();
+            var cands = _run.RewardCands(_run.RewardType);
+            float y = BeginOverlay("報酬：1つ選ぶ", 760f, false);
+            y -= 10f;
+            for (int i = 0; i < cands.Count; i++)
+            {
+                string k = cands[i];
+                OverlayCard(-300f + i * 300f, y, 284f, 460f, k, () => AddCard(k, next));
+            }
+
+            y -= 480f;
+            OverlayButton(-200f, y, 340f, 84f, "受け取らない", () => next());
+            OverlayButton(200f, y, 340f, 84f, $"デッキを見る（{_run.Deck.Count}枚）", () => OpenDeck(_run.Deck, () => OpenReward(next)));
+        }
+
+        // ---------------------------------------------------------------- 修行場
+
+        private string ResName()
+        {
+            return _run.Chara.Key == "acro" ? "持ち替え" : _run.Chara.Key == "tact" ? "策" : "予備の石";
+        }
+
+        private void OpenRest()
+        {
+            RefreshHeader();
+            float y = BeginOverlay("修行場：1つ選ぶ", 640f, false);
+            y -= 10f;
+            var forge = OverlayButton(-220f, y, 420f, 300f, $"<b>鍛える</b>\n<size=70%>特殊石を1枚選んで強化する。＋：形のまま置くと{ResName()}が1つ貯まる（1枚につき1回まで）</size>", OpenForge);
+            forge.interactable = _run.CanForge;
+            var combine = OverlayButton(220f, y, 420f, 300f, "<b>組む</b>\n<size=70%>デッキの石を2枚差し出して、3択から新しい石を1枚もらう（受け取らないは選べない）。2枚のレア度が高いほど、よい石が出る</size>", () => OpenCombine(new List<int>()));
+            combine.interactable = _run.CanCombine;
+            foreach (var b in new[] { forge, combine })
+            {
+                var label = b.GetComponentInChildren<TextMeshProUGUI>();
+                label.rectTransform.offsetMin = new Vector2(20f, 16f);
+                label.rectTransform.offsetMax = new Vector2(-20f, -16f);
+                label.enableAutoSizing = true;
+                label.fontSizeMin = 16f;
+                label.fontSizeMax = 32f;
+            }
+
+            y -= 330f;
+            OverlayButton(0f, y, 420f, 84f, "何もせずに進む", LeaveRest);
+        }
+
+        private void LeaveRest()
+        {
+            _run.LeaveRest();
+            OpenMap();
+        }
+
+        private void OpenForge()
+        {
+            var list = _run.ForgeCandidates();
+            float y = BeginOverlay("鍛える：強化する石を選ぶ", Mathf.Min(1000f, 320f + 90f * ((list.Count + 2) / 3)), false);
+            y = OverlayText(y, $"＋：形のまま置くと{ResName()}が1つ貯まる", 24f, 50f);
+            for (int i = 0; i < list.Count; i++)
+            {
+                var c = list[i];
+                OverlayButton(-300f + (i % 3) * 300f, y - (i / 3) * 90f, 284f, 78f, c.Label, () =>
+                {
+                    _run.Forge(c.Id);
+                    Notice("鍛えた！", $"{c.Label}になった。＋：形のまま置くと{ResName()}が1つ貯まる", LeaveRest, "進む");
+                });
+            }
+
+            y -= ((list.Count + 2) / 3) * 90f + 10f;
+            OverlayButton(0f, y, 420f, 84f, "やめる（修行場に戻る）", OpenRest);
+        }
+
+        private void OpenCombine(List<int> picked)
+        {
+            var list = _run.CombineCandidates();
+            int rows = (list.Count + 2) / 3;
+            float y = BeginOverlay("組む：差し出す石を2枚選ぶ", Mathf.Min(1000f, 420f + 84f * rows), false);
+            y = OverlayText(y, "2枚のレア度の合計（普通の石0・普通1・上等2・逸品3・伝説4）が 0→普通、1〜2→上等、3〜5→逸品、6以上→伝説 の石が候補に出る。初期固定の石は差し出せない。", 22f, 80f);
+            for (int i = 0; i < list.Count; i++)
+            {
+                var c = list[i];
+                bool on = picked.Contains(c.Id);
+                OverlayButton(-300f + (i % 3) * 300f, y - (i / 3) * 84f, 284f, 74f, c.Label, () =>
+                {
+                    var next = new List<int>(picked);
+                    if (on)
+                    {
+                        next.Remove(c.Id);
+                    }
+                    else if (next.Count < 2)
+                    {
+                        next.Add(c.Id);
+                    }
+
+                    OpenCombine(next);
+                }, false, on);
+            }
+
+            y -= rows * 84f + 10f;
+            if (picked.Count == 2)
+            {
+                int sum = picked.Sum(id => list.First(d => d.Id == id).Def.Rar);
+                y = OverlayText(y, $"候補：{GameData.RarNames[Run.CombineTier(sum)]}の石", 26f, 50f);
+                OverlayButton(-220f, y, 400f, 84f, "やめる（修行場に戻る）", OpenRest);
+                OverlayButton(220f, y, 400f, 84f, "この2枚で組む", () => OpenCombineOffer(picked), true);
+            }
+            else
+            {
+                y = OverlayText(y, $"あと{2 - picked.Count}枚選ぶ", 26f, 50f);
+                OverlayButton(0f, y, 420f, 84f, "やめる（修行場に戻る）", OpenRest);
+            }
+        }
+
+        private void OpenCombineOffer(List<int> picked)
+        {
+            string gave = string.Join("と", picked.Select(id => _run.Deck.First(d => d.Id == id).Label));
+            var offer = _run.CombineOffer(picked);
+            float y = BeginOverlay("組む：新しい石を1つ選ぶ", 700f, false);
+            y = OverlayText(y, $"{gave}を差し出した。受け取らないは選べない。", 24f, 50f);
+            for (int i = 0; i < offer.Count; i++)
+            {
+                string k = offer[i];
+                OverlayCard(-300f + i * 300f, y, 284f, 460f, k, () => AddCard(k, LeaveRest));
+            }
+        }
+
+        // ---------------------------------------------------------------- 終わり
+
+        private void OpenEnd(bool clear)
+        {
+            float y = BeginOverlay(clear ? "踏破！" : "ゲームオーバー", 440f, false);
+            y = OverlayText(y, clear ? $"最終ボスを倒した！ 難易度：{GameData.Diffs[_run.Diff].Name}" : $"{_run.Chapter.Name}で力尽きた。", 30f, 70f);
+            y = OverlayText(y, $"デッキ {_run.Deck.Count}枚", 26f, 50f);
+            y -= 20f;
+            OverlayButton(0f, y, 380f, 96f, "タイトルへ", OpenTitle, true);
+        }
+    }
+}

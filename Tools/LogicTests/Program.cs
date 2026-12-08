@@ -255,6 +255,139 @@ int At(RogueBoard b, int r, int c) => r * b.N + c;
     Check($"最後まで打てる（{games}局のうち {ended}局が終局）", ended == games);
 }
 
+// ---- 1回の挑戦（マップ・報酬・修行場・HP）を最後まで進める
+{
+    int runs = 0, clears = 0, overs = 0;
+    bool rewardsOk = true, deckOk = true;
+    foreach (var chara in GameData.Characters)
+    {
+        for (int k = 0; k < 6; k++)
+        {
+            var rng = new Rng((uint)(runs * 31 + 7));
+            var run = Run.Start(chara, k % 3, 0, rng);
+            var st = run.Starters();
+            rewardsOk &= st.Count == 3;
+            run.AddCard(st[0]);
+            runs++;
+            for (int guard = 0; guard < 200; guard++)
+            {
+                string node = run.AtBoss ? "boss" : run.Chapter.Floors[run.Floor][rng.Int(run.Chapter.Floors[run.Floor].Count)];
+                var m = run.EnterNode(node);
+                if (m == null)
+                {
+                    if (run.CanForge && rng.Next() < 0.5)
+                    {
+                        run.Forge(run.ForgeCandidates()[0].Id);
+                    }
+                    else if (run.CanCombine)
+                    {
+                        var c = run.CombineCandidates();
+                        var offer = run.CombineOffer(new[] { c[0].Id, c[1].Id });
+                        if (offer.Count != 3)
+                        {
+                            Console.WriteLine($"組むの候補: {run.Chara.Key} 章{run.Ch} [{string.Join(",", offer)}]");
+                        }
+
+                        rewardsOk &= offer.Count == 3;
+                        if (run.AddCard(offer[0]) == AddCardResult.ChooseRensei)
+                        {
+                            run.ChooseRensei("dango");
+                        }
+                    }
+
+                    run.LeaveRest();
+                    continue;
+                }
+
+                // 数手だけ打ってから、勝ち・負けを決める（挑戦の流れのテストなので）
+                for (int step = 0; step < 6 && !m.Over; step++)
+                {
+                    if (m.Next == NextStep.Cpu)
+                    {
+                        m.CpuTurn();
+                    }
+                    else if (m.Next == NextStep.ChooseKeep)
+                    {
+                        m.ChooseKeep(null);
+                    }
+                    else if (m.Hand.Count > 0 && m.Rendan == null && step % 2 == 0)
+                    {
+                        // 置ける点に1つ置く
+                        m.Sel = 0;
+                        int p = Enumerable.Range(0, m.Board.Area).FirstOrDefault(q => m.Preview(q)?.Bad == null && m.Preview(q) != null, -1);
+                        if (p < 0)
+                        {
+                            break;
+                        }
+
+                        m.Cursor = p;
+                        m.PlayerPlace();
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+
+                if (!m.Over)
+                {
+                    bool win = rng.Next() < 0.85;
+                    m.FinishBattle(!win, win, false);
+                }
+
+                var sum = run.ApplyResult();
+                var next = run.AfterBattle(sum.Win, sum.IsBoss);
+                if (next == AfterBattleStep.GameOver)
+                {
+                    overs++;
+                    break;
+                }
+
+                if (next == AfterBattleStep.Clear)
+                {
+                    clears++;
+                    break;
+                }
+
+                if (next == AfterBattleStep.Reward || next == AfterBattleStep.BossReward)
+                {
+                    var cands = run.RewardCands(run.RewardType);
+                    if (!(cands.Count == 3 && cands.Distinct().Count() == 3))
+                    {
+                        Console.WriteLine($"報酬の候補: {run.Chara.Key} 章{run.Ch} {run.RewardType} [{string.Join(",", cands)}]");
+                    }
+
+                    rewardsOk &= cands.Count == 3 && cands.Distinct().Count() == 3;
+                    var r = run.AddCard(cands[rng.Int(3)]);
+                    if (r == AddCardResult.ChooseRensei)
+                    {
+                        run.ChooseRensei("juji");
+                    }
+                    else if (r == AddCardResult.ChooseDelete)
+                    {
+                        run.RemoveCard(run.DeleteCandidates()[0].Id);
+                    }
+
+                    if (next == AfterBattleStep.BossReward)
+                    {
+                        run.AdvanceChapter();
+                    }
+                }
+
+                deckOk &= run.Deck.Select(d => d.Id).Distinct().Count() == run.Deck.Count && run.Deck.All(d => GameData.Card(d.Key) != null);
+            }
+        }
+    }
+
+    Check($"挑戦を最後まで進められる（{runs}回: 踏破 {clears}・ゲームオーバー {overs}）", clears + overs == runs && clears > 0);
+    Check("報酬と組むの候補は3つ（重複なし）", rewardsOk);
+    Check("デッキの札の番号が重ならない", deckOk);
+    var r0 = Run.Start(GameData.Characters[0], 1, 0, new Rng(5));
+    Check("挑戦の始め: 普通の石8枚と固定の石", r0.Deck.Count == 9 && r0.Deck.Count(d => d.Key == "normal") == 8 && r0.Hp == 10);
+    Check("合体石: 普通の石2枚が二子石に", r0.AddCard("gattai") == AddCardResult.Gattai && r0.Deck.Count(d => d.Key == "normal") == 6 && r0.Deck.Count(d => d.Key == "niko") == 1);
+    Check("組むの候補のレア度", Run.CombineTier(0) == 1 && Run.CombineTier(2) == 2 && Run.CombineTier(5) == 3 && Run.CombineTier(6) == 4);
+}
+
 // ---- 試作と同じ結果になるか
 string FindVectors(string name = "core_vectors.json")
 {
