@@ -23,21 +23,28 @@ function doPost(e) {
     const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     if (!cols) { // 知らない種類は log タブにそのまま残す
       const sh = ss.getSheetByName("log") || ss.insertSheet("log");
-      sh.appendRow([new Date(), kind, String(body.from || ""), JSON.stringify(data)]);
+      sh.appendRow([new Date(), toCell(kind), toCell(String(body.from || "")), toCell(JSON.stringify(data))]);
       return reply({ ok: true, sheet: "log" });
     }
     const sh = ss.getSheetByName(kind) || ss.insertSheet(kind);
     if (sh.getLastRow() === 0) { sh.appendRow(["received_at"].concat(cols)); sh.setFrozenRows(1); }
-    const row = [new Date()].concat(cols.map(k => {
-      const v = data[k];
-      if (v === undefined || v === null) return "";
-      return typeof v === "object" ? JSON.stringify(v) : v;
-    }));
+    const row = [new Date()].concat(cols.map(k => toCell(data[k])));
     sh.appendRow(row);
     return reply({ ok: true, sheet: kind, row: sh.getLastRow() });
   } catch (err) {
     return reply({ ok: false, error: String(err) });
   }
+}
+
+// シートに入れる値に直す。appendRow は手で入力したときと同じように文字を読み替える
+// （「=1+1」が式になる、「0123」が 123 になる、「2026-12-09」が日付になる など）ので、
+// 文字は先頭に ' を付けて「文字のまま」入れる（' はシートの値には残らない）。数値・真偽値はそのまま。
+// 2026-12-10 から（それより前の行は、文字が読み替えられている場合がある）
+function toCell(v) {
+  if (v === undefined || v === null) return "";
+  if (typeof v === "object") return "'" + JSON.stringify(v);
+  if (typeof v === "string") return v === "" ? "" : "'" + v;
+  return v; // 数値・真偽値はそのまま
 }
 
 function doGet() {
