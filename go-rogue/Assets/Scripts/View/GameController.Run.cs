@@ -69,7 +69,8 @@ namespace GoRogue.Game
             }
 
             y -= 90f;
-            OverlayButton(0f, y, 420f, 100f, "はじめる", StartRun, true);
+            OverlayButton(-130f, y, 420f, 100f, "はじめる", StartRun, true);
+            OverlayButton(230f, y, 240f, 100f, "遊び方", () => OpenHowTo(OpenTitle));
         }
 
         private void StartRun()
@@ -178,7 +179,7 @@ namespace GoRogue.Game
 
             y = OverlayText(y - 10f, $"この章のボス：{boss.Name}　{boss.TraitDesc ?? ""}\n{boss.Hint}", 22f, 90f);
             OverlayButton(-200f, y - 10f, 340f, 70f, $"デッキを見る（{_run.Deck.Count}枚）", () => OpenDeck(_run.Deck, OpenMap));
-            OverlayButton(200f, y - 10f, 340f, 70f, "最初からやり直す", ConfirmRestart);
+            OverlayButton(200f, y - 10f, 340f, 70f, "最初からやり直す", () => ConfirmRestart(OpenMap)); // 閉じたらマップに戻る
         }
 
         private void Label(float x, float y, string text)
@@ -199,9 +200,10 @@ namespace GoRogue.Game
             ShowBattle(m);
         }
 
-        private void ConfirmRestart()
+        // back：閉じたときの戻り先（マップから開いたときはマップ。対局のメニューからは null で、対局に戻る）
+        private void ConfirmRestart(Action back = null)
         {
-            float y = BeginOverlay("最初からやり直す？", 380f, true);
+            float y = BeginOverlay("最初からやり直す？", 380f, true, back);
             y = OverlayText(y, "今の挑戦をやめて、タイトルに戻る。", 28f, 80f);
             y -= 20f;
             OverlayButton(0f, y, 380f, 96f, "タイトルに戻る", OpenTitle, true);
@@ -222,15 +224,80 @@ namespace GoRogue.Game
                 return;
             }
 
-            float y = BeginOverlay("メニュー", 620f, true);
+            float y = BeginOverlay("メニュー", 900f, true);
             y -= 10f;
-            OverlayButton(0f, y, 560f, 84f, $"デッキを見る（{_run.Deck.Count}枚）", () => OpenDeck(_run.Deck, null));
-            y -= 100f;
-            OverlayButton(0f, y, 560f, 84f, $"山・捨て札・除外を見る", OpenPiles);
-            y -= 100f;
-            OverlayButton(0f, y, 560f, 84f, "あきらめる（負けにする）", () => { CloseOverlay(); _m.FinishBattle(true, false, false); AfterStep(); });
-            y -= 100f;
-            OverlayButton(0f, y, 560f, 84f, "テスト用：この局を勝ちにする", () => { CloseOverlay(); _m.FinishBattle(false, true, false); AfterStep(); });
+            OverlayButton(0f, y, 600f, 80f, "遊び方", () => OpenHowTo(OpenMenu));
+            y -= 92f;
+            OverlayButton(0f, y, 600f, 80f, $"デッキを見る（{_run.Deck.Count}枚）", () => OpenDeck(_run.Deck, null));
+            y -= 92f;
+            OverlayButton(0f, y, 600f, 80f, "山・捨て札・除外を見る", OpenPiles);
+            y -= 92f;
+            OverlayButton(0f, y, 600f, 80f, "この対局をあきらめる（3ダメージ）", () => { CloseOverlay(); _m.FinishBattle(true, false, false); AfterStep(); });
+            y -= 92f;
+            OverlayButton(0f, y, 600f, 80f, "最初からやり直す", () => ConfirmRestart());
+            y -= 92f;
+            OverlayButton(0f, y, 600f, 80f, "テスト用：石を手札に足す", OpenDebugAdd);
+            y -= 92f;
+            OverlayButton(0f, y, 600f, 80f, "テスト用：この局を勝ちにする（Shift＋W）", () => { CloseOverlay(); _m.FinishBattle(false, true, false); AfterStep(); });
+        }
+
+        /// <summary>テスト用：好きな石を、この対局の手札にだけ足す（デッキには入らない）</summary>
+        private void OpenDebugAdd()
+        {
+            var keys = GameData.CardList.Where(c => c.Key != "normal").ToList();
+            float y = BeginOverlay("テスト用：手札に足す石", 1000f, true);
+            y = OverlayText(y, "デッキには入らない（この対局の手札にだけ足す）。", 22f, 40f);
+            const int cols = 5;
+            for (int i = 0; i < keys.Count; i++)
+            {
+                var def = keys[i];
+                var b = OverlayButton(-360f + (i % cols) * 180f, y - (i / cols) * 54f, 172f, 48f, def.Name, () =>
+                {
+                    CloseOverlay();
+                    if (_m.Hand.Count >= Match.HandMax)
+                    {
+                        _m.Msg = $"手札が上限（{Match.HandMax}枚）なので足せない";
+                    }
+                    else
+                    {
+                        _m.Hand.Add(new Card { Id = _run.NextId++, Key = def.Key });
+                        _m.Msg = $"テスト用：{def.Name}を手札に足した";
+                    }
+
+                    Refresh();
+                });
+                var label = b.GetComponentInChildren<TextMeshProUGUI>();
+                label.enableAutoSizing = true;
+                label.fontSizeMin = 12f;
+                label.fontSizeMax = 22f;
+            }
+        }
+
+        private void OpenHowTo(Action back)
+        {
+            string[] lines =
+            {
+                "・あなたは黒（先手）。手札を選んで盤に置く。選んだ手札をもう一度押すと回転。",
+                "・手札は5枚引いて<b>3手</b>で使う。残りは捨て札になり、また5枚引く。手札が尽きたら残りの手は強制パス。",
+                "・普通の石を2回打つたびに、キャラクターごとの力が1つ貯まる（対局の開始時に1つ、上限3）。石工は<b>予備の石</b>（特殊石を「1つだけ」で普通の石として打つ）、軽業師は<b>持ち替え</b>（手札を1枚捨てて1枚引く）、策士は<b>策</b>（CPUの③の範囲を1マスずらす）。パスは手札を1枚捨てる。",
+                "・石を置いたら、相手の呼吸点のない石を先に取り、次に自分の呼吸点のない石が取られる。同じ盤面に戻る手は打てない。",
+                "・CPUは3手セットのパターンで打つ。<b>③の範囲</b>の中に置ける場所をなくすと、CPUの3手目はパスになる。止めた石が取られると、また置けるようになる。",
+                "・両者が続けてパスしたら終局。盤上の石と、自分の石だけで囲んだ空き点を数え、CPUにはコミを足す。",
+                "・負けると目数差に応じて1〜3ダメージ。大差で勝つとHPが1回復。ボスに勝つと盤が広がり、HPが全回復。",
+                "・効果の残っている石には印（杭・鎧・根・盾・種・矢印など）が付く。手札を選んでいないときに押す（PCはカーソルを乗せる）と説明が出る。",
+                "・キー: 1〜7 手札、R 回転、F 反転、Q ゲージ、P パス、Enter 置く",
+            };
+            float y = BeginOverlay("遊び方", 1000f, back == null);
+            var t = Theme.Text(_panel, "Rules", string.Join("\n", lines), 24f, Theme.Ink, TextAlignmentOptions.TopLeft);
+            UiKit.Place(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, y - 370f), new Vector2(880f, 740f));
+            t.enableAutoSizing = true;
+            t.fontSizeMin = 14f;
+            t.fontSizeMax = 24f;
+            t.lineSpacing = 10f;
+            if (back != null)
+            {
+                OverlayButton(0f, y - 760f, 360f, 84f, "閉じる", () => back(), true);
+            }
         }
 
         private void OpenPiles()

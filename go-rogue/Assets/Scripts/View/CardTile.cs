@@ -16,6 +16,7 @@ namespace GoRogue.Game
         private readonly Image _rarity;
         private readonly TextMeshProUGUI _name;
         private readonly TextMeshProUGUI _key;
+        private readonly TextMeshProUGUI _sub;
         private readonly RectTransform _shape;
         private readonly CanvasGroup _group;
         private readonly List<Image> _dots = new List<Image>();
@@ -23,7 +24,7 @@ namespace GoRogue.Game
 
         public RectTransform Rect { get; }
 
-        public CardTile(Transform parent, string name, Vector2 position, Vector2 size, int index, Action<int> onClick)
+        public CardTile(Transform parent, string name, Vector2 position, Vector2 size, int index, Action<int> onClick, Action<int> onEnter, Action onExit)
         {
             _button = UiKit.CreateButton(name, parent, "", 24f, () => onClick(index), "se_button");
             Rect = (RectTransform)_button.transform;
@@ -39,7 +40,15 @@ namespace GoRogue.Game
             UiKit.Place(_shape, new Vector2(0.5f, 1f), new Vector2(0f, -size.y * 0.3f), new Vector2(size.x * 0.7f, size.y * 0.42f));
 
             _name = Theme.Text(Rect, "Name", "", 26f, Theme.Ink);
-            UiKit.Place(_name.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, size.y * 0.22f), new Vector2(size.x - 16f, size.y * 0.36f));
+            UiKit.Place(_name.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, size.y * 0.27f), new Vector2(size.x - 16f, size.y * 0.3f));
+            _sub = Theme.Text(Rect, "Sub", "", 18f, Theme.Sub);
+            UiKit.Place(_sub.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, size.y * 0.08f), new Vector2(size.x - 12f, size.y * 0.14f));
+            _sub.enableAutoSizing = true;
+            _sub.fontSizeMin = 12f;
+            _sub.fontSizeMax = 18f;
+            var hover = _button.gameObject.AddComponent<HoverRelay>();
+            hover.Entered = () => onEnter(index);
+            hover.Exited = onExit;
             _name.enableAutoSizing = true;
             _name.fontSizeMin = 14f;
             _name.fontSizeMax = 26f;
@@ -53,7 +62,7 @@ namespace GoRogue.Game
             _button.gameObject.SetActive(visible);
         }
 
-        public void Set(Card card, string shapeKey, bool selected, bool playable, bool single, int oi)
+        public void Set(Card card, string shapeKey, bool selected, bool playable, bool single, int oi, string sub, string block)
         {
             var def = card.Def;
             _name.text = card.Label;
@@ -66,6 +75,8 @@ namespace GoRogue.Game
             }
 
             _group.alpha = playable ? 1f : 0.45f;
+            // 補足（積み石の次の形・鏡写し石の形・伸び石の向き）と、置けない札の印
+            _sub.text = (sub ?? "") + (string.IsNullOrEmpty(block) ? "" : (string.IsNullOrEmpty(sub) ? "" : " ") + "<color=#B4472C>" + block + "</color>");
             string shape = single ? Shapes.Normal : shapeKey;
             if (def.Action != null)
             {
@@ -73,22 +84,102 @@ namespace GoRogue.Game
             }
 
             // 選んでいる札は、今の向き（回転・反転）で形を描く
-            string shown = shape + "/" + oi;
+            bool mixed = !single && def.Effect == "mixed";
+            int drawOi = mixed && !selected ? 1 : oi;
+            string shown = (mixed ? card.Key : shape) + "/" + drawOi;
             if (shown != _shownShape)
             {
                 _shownShape = shown;
-                DrawShape(shape, oi);
+                ShapeIcon.Clear(_dots);
+                if (mixed)
+                {
+                    ShapeIcon.DrawMixed(_shape, card.Key, drawOi, _dots);
+                }
+                else
+                {
+                    ShapeIcon.Draw(_shape, shape, drawOi, UiKit.StoneBlack, _dots);
+                }
             }
         }
+    }
 
-        private void DrawShape(string key, int oi)
+    /// <summary>石の形の小さな図（手札と、CPU の①②③）。</summary>
+    internal static class ShapeIcon
+    {
+        public static void Clear(List<Image> dots)
         {
-            foreach (var d in _dots)
+            foreach (var d in dots)
             {
                 UnityEngine.Object.Destroy(d.gameObject);
             }
 
-            _dots.Clear();
+            dots.Clear();
+        }
+
+        /// <summary>
+        /// 白黒の混ざった石（白黒二子石・オレオ・逆オレオ・市松石）の絵: 自分の色は黒、相手の色は白（試作の mixedSvg と同じ並び）。
+        /// </summary>
+        public static void DrawMixed(RectTransform area, string key, int oi, List<Image> dots)
+        {
+            var cells = new List<(int r, int c, int v)>();
+            if (key == "shirokuro")
+            {
+                int[] dr = { -1, 0, 1, 0 }, dc = { 0, 1, 0, -1 };
+                cells.Add((0, 0, Colors.P));
+                cells.Add((dr[oi % 4], dc[oi % 4], Colors.C));
+            }
+            else if (key == "oreo" || key == "gyaku")
+            {
+                var all = Shapes.Orients("sanren").All;
+                var o = all[oi % all.Count];
+                for (int i = 0; i < o.Count; i++)
+                {
+                    bool mid = true;
+                    for (int j = 0; j < o.Count; j++)
+                    {
+                        if (j != i && Mathf.Abs(o.Rows[i] - o.Rows[j]) + Mathf.Abs(o.Cols[i] - o.Cols[j]) != 1)
+                        {
+                            mid = false;
+                        }
+                    }
+
+                    cells.Add((o.Rows[i], o.Cols[i], mid == (key == "oreo") ? Colors.C : Colors.P));
+                }
+            }
+            else
+            {
+                var all = Shapes.Orients("dango").All;
+                var o = all[oi % all.Count];
+                for (int i = 0; i < o.Count; i++)
+                {
+                    cells.Add((o.Rows[i], o.Cols[i], ((o.Rows[i] - o.AnchorRow) + (o.Cols[i] - o.AnchorCol) + oi) % 2 == 0 ? Colors.P : Colors.C));
+                }
+            }
+
+            int r0 = int.MaxValue, c0 = int.MaxValue, r1 = int.MinValue, c1 = int.MinValue;
+            foreach (var x in cells)
+            {
+                r0 = Mathf.Min(r0, x.r);
+                c0 = Mathf.Min(c0, x.c);
+                r1 = Mathf.Max(r1, x.r);
+                c1 = Mathf.Max(c1, x.c);
+            }
+
+            int h = r1 - r0 + 1, w = c1 - c0 + 1;
+            var size = area.sizeDelta;
+            float cell = Mathf.Min(size.x / Mathf.Max(3, w), size.y / Mathf.Max(3, h));
+            foreach (var x in cells)
+            {
+                var dot = UiKit.CreateImage("Dot", area, Color.white, x.v == Colors.P ? UiKit.StoneBlack : UiKit.StoneWhite);
+                float px = (x.c - c0 - (w - 1) / 2f) * cell, py = -(x.r - r0 - (h - 1) / 2f) * cell;
+                UiKit.Place(dot.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(px, py), new Vector2(cell * 0.86f, cell * 0.86f));
+                dots.Add(dot);
+            }
+        }
+
+        /// <summary>area の中に、形 key（向き oi）の石を並べる。作った石は dots に入る。</summary>
+        public static void Draw(RectTransform area, string key, int oi, Sprite stone, List<Image> dots)
+        {
             if (key == null || !Shapes.Exists(key))
             {
                 return;
@@ -96,19 +187,14 @@ namespace GoRogue.Game
 
             var all = Shapes.Orients(key).All;
             var o = all[Mathf.Clamp(oi, 0, all.Count - 1)];
-            var size = _shape.rect.size;
-            if (size.x <= 0f)
-            {
-                size = _shape.sizeDelta;
-            }
-
+            var size = area.sizeDelta;
             float cell = Mathf.Min(size.x / Mathf.Max(3, o.W), size.y / Mathf.Max(3, o.H));
             for (int i = 0; i < o.Count; i++)
             {
-                var dot = UiKit.CreateImage("Dot", _shape, Color.white, UiKit.StoneBlack);
+                var dot = UiKit.CreateImage("Dot", area, Color.white, stone);
                 float x = (o.Cols[i] - (o.W - 1) / 2f) * cell, y = -(o.Rows[i] - (o.H - 1) / 2f) * cell;
                 UiKit.Place(dot.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(cell * 0.86f, cell * 0.86f));
-                _dots.Add(dot);
+                dots.Add(dot);
             }
         }
     }

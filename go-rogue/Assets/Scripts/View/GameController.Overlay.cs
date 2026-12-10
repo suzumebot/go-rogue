@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using GoCommon.Fx;
@@ -17,6 +18,7 @@ namespace GoRogue.Game
         private RectTransform _overlayRoot;
         private RectTransform _panel;
         private bool _overlayClosable;
+        private Action _overlayOnClose; // 「閉じる」と Esc で行う先（null なら窓を閉じるだけ）
 
         private bool OverlayOpen
         {
@@ -48,8 +50,22 @@ namespace GoRogue.Game
             }
         }
 
-        /// <summary>窓を開いて中身を空にする。中身は上から y を下げながら置いていく。</summary>
-        private float BeginOverlay(string title, float height, bool closable)
+        // 「閉じる」と Esc：戻り先があればそこへ戻る（マップから開いた窓など、閉じると何も残らない場合）
+        private void DismissOverlay()
+        {
+            var back = _overlayOnClose;
+            if (back != null)
+            {
+                back();
+            }
+            else
+            {
+                CloseOverlay();
+            }
+        }
+
+        /// <summary>窓を開いて中身を空にする。中身は上から y を下げながら置いていく。onClose は「閉じる」と Esc の戻り先。</summary>
+        private float BeginOverlay(string title, float height, bool closable, Action onClose = null)
         {
             foreach (Transform child in _panel)
             {
@@ -57,6 +73,7 @@ namespace GoRogue.Game
             }
 
             _overlayClosable = closable;
+            _overlayOnClose = onClose;
             UiKit.Place(_panel, Center, Vector2.zero, new Vector2(960f, height));
             _overlayRoot.gameObject.SetActive(true);
             _overlayRoot.SetAsLastSibling();
@@ -65,7 +82,7 @@ namespace GoRogue.Game
             UiKit.Place(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -50f), new Vector2(900f, 70f));
             if (closable)
             {
-                var close = UiKit.CreateButton("Close", _panel, "閉じる", 26f, CloseOverlay, "se_button");
+                var close = UiKit.CreateButton("Close", _panel, "閉じる", 26f, DismissOverlay, "se_button");
                 UiKit.Place((RectTransform)close.transform, new Vector2(1f, 1f), new Vector2(-80f, -44f), new Vector2(130f, 56f));
                 Theme.Normal(close);
                 Theme.ApplyFont(close.transform);

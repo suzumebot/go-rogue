@@ -260,6 +260,8 @@ static class MatchVectorTests
         m.PlayerPassedCounted = B("passed");
         m.Idle = I("idle");
         m.Moves = I("moves");
+        var mk = b.GetProperty("marks");
+        m.Marks = mk.ValueKind == JsonValueKind.Null ? null : new GoneMarks { Captured = Ints(mk[0]).ToList(), Lost = Ints(mk[1]).ToList() };
         m.Over = B("over");
         m.Busy = B("busy");
         m.InkyoNote = S("inkyoNote");
@@ -449,6 +451,7 @@ static class MatchVectorTests
             ("patCount", m.PatCount.ToString()),
             ("orderPos", m.OrderPos.ToString()),
             ("cpuLastKey", Str(m.CpuLastKey ?? "")),
+            ("marks", m.Marks == null ? "null" : Arr(new[] { IntArr(m.Marks.Captured), IntArr(m.Marks.Lost) })),
         };
         return d;
     }
@@ -462,6 +465,138 @@ static class MatchVectorTests
             {
                 string Short(string s) => s.Length > 300 ? s.Substring(0, 300) + "…" : s;
                 return $"{key}: C# {Short(value)} ／ 試作 {Short(w)}";
+            }
+        }
+
+        return DiffTexts(m, want.GetProperty("text"));
+    }
+
+    // ---- 画面に出す説明の文（2026-12-10 に足した。作者の判断：グループ1で移した説明の文が、試作と同じになるか確かめる）
+    // 試作（gen_match.js の texts）と同じ順・同じ鍵で C# 版の文を並べ、鍵ごとに比べる。試作の側が null（試作で失敗）のものは比べない
+
+    static string Safe(Func<string> f)
+    {
+        try
+        {
+            return f() ?? "";
+        }
+        catch (Exception e)
+        {
+            return "エラー " + e.GetType().Name + ": " + e.Message;
+        }
+    }
+
+    static List<(string key, string[] values)> Texts(Match m)
+    {
+        var t = new List<(string, string[])>();
+        int nn = m.N * m.N;
+        t.Add(("desc", new[] { Safe(m.DescLine) }));
+        for (int p = 0; p < nn; p++)
+        {
+            string d = Safe(() => m.PointDesc(p));
+            if (d != "")
+            {
+                t.Add(("pt:" + p, new[] { d }));
+            }
+        }
+
+        for (int i = 0; i < m.Hand.Count; i++)
+        {
+            var c = m.Hand[i];
+            bool sel = i == m.Sel;
+            t.Add(("card:" + i, new[] { Safe(() => m.CardDesc(c, sel)) }));
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            int k = i;
+            t.Add(("slot:" + i, new[] { Safe(() => m.CpuSlotDesc(k)) }));
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            int k = i;
+            t.Add(("note:" + i, new[] { Safe(() => m.SlotNote(k)) }));
+        }
+
+        for (int i = 0; i < m.Hand.Count; i++)
+        {
+            var c = m.Hand[i];
+            bool sel = i == m.Sel;
+            t.Add(("sub:" + i, new[] { Safe(() => m.CardSub(c, sel)), Safe(() => m.CardBlock(c)) }));
+        }
+
+        bool rendan = !string.IsNullOrEmpty(m.Rendan);
+        if (!m.Busy && !m.Over && ((m.Sel >= 0 && m.Sel < m.Hand.Count) || rendan))
+        {
+            var qs = new List<int>();
+            if (m.Cursor >= 0)
+            {
+                qs.Add(m.Cursor);
+            }
+
+            for (int k = 0; k < 6; k++)
+            {
+                int q = (k * nn / 6 + m.Moves) % nn;
+                if (!qs.Contains(q))
+                {
+                    qs.Add(q);
+                }
+            }
+
+            int cursor = m.Cursor;
+            foreach (int q in qs)
+            {
+                m.Cursor = q;
+                t.Add(("pv:" + q, new[] { Safe(() => m.PreviewInfo(m.Preview(q))) }));
+            }
+
+            m.Cursor = cursor;
+        }
+
+        return t;
+    }
+
+    static string DiffTexts(Match m, JsonElement want)
+    {
+        var w = new Dictionary<string, JsonElement[]>();
+        foreach (var e in want.EnumerateArray())
+        {
+            var a = e.EnumerateArray().ToArray();
+            string kind = a[0].GetString();
+            string key = kind == "desc" ? kind : kind + ":" + a[1].GetInt32();
+            w[key] = a.Skip(kind == "desc" ? 1 : 2).ToArray();
+        }
+
+        var got = Texts(m);
+        foreach (var (key, values) in got)
+        {
+            if (!w.TryGetValue(key, out var wv))
+            {
+                return $"文 {key}: C# 「{values[0]}」／ 試作 なし";
+            }
+
+            for (int i = 0; i < values.Length; i++)
+            {
+                if (wv[i].ValueKind == JsonValueKind.Null)
+                {
+                    continue;
+                }
+
+                if (wv[i].GetString() != values[i])
+                {
+                    return $"文 {key}: C# 「{values[i]}」／ 試作 「{wv[i].GetString()}」";
+                }
+            }
+
+            w.Remove(key);
+        }
+
+        foreach (var kv in w)
+        {
+            if (kv.Value.Length > 0 && kv.Value[0].ValueKind != JsonValueKind.Null)
+            {
+                return $"文 {kv.Key}: C# なし ／ 試作 「{kv.Value[0].GetString()}」";
             }
         }
 

@@ -300,6 +300,7 @@ namespace GoRogue.Game
             History.Add(res.Board.Key());
             LastPts[color] = pts;
             Last = new LastMove { Color = color, Pts = pts };
+            Marks = new GoneMarks { Captured = new List<int>(res.Captured), Lost = new List<int>(res.Lost) };
             PassCount = 0;
             Idle = 0;
             Moves++;
@@ -739,6 +740,11 @@ namespace GoRogue.Game
             }
 
             History.Add(b.Key());
+            if (Marks != null)
+            {
+                (victim == Colors.P ? Marks.Lost : Marks.Captured).AddRange(removed);
+            }
+
             FxRing(p, "boom");
             Callout("爆発！", removed.Count > 0 ? $"{who}の石が{removed.Count}つ取られた" : "", victim == Colors.P ? "cpu" : "you");
             return "爆弾石が爆発！" + (removed.Count > 0 ? $"{who}の石が{removed.Count}つ取られた。" : "") + HandleEvents(ev, victim == Colors.P ? Colors.C : Colors.P);
@@ -1218,6 +1224,7 @@ namespace GoRogue.Game
             Sel = -1;
             Cursor = -1;
             Last = null;
+            Marks = null;
             AfterPlayer();
         }
 
@@ -1356,6 +1363,7 @@ namespace GoRogue.Game
             Sel = -1;
             Cursor = -1;
             Last = null;
+            Marks = null;
             // 3手のうちに数えず、CPU も応じない（そのままあなたの番が続く）
             Msg += " この手は3手に数えない。";
         }

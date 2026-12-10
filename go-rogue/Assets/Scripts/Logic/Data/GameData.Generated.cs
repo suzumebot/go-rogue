@@ -510,6 +510,10 @@ namespace GoRogue.Game
             { "juji", "中央が空いた十字に4つ置く" },
             { "kuchi", "3×3の外周に8つ置く" },
             { "naname", "斜めに3つ置く" },
+            { "kyushi", "3×3に9つ置く" },
+            { "ishigaki", "3×2に6つ置く" },
+            { "onaname", "1つ空けて斜めに2つ置く" },
+            { "taisho", "1つ置き、天元の反対側にも1つ置く" },
         };
 
         /// <summary>範囲の種類の説明</summary>

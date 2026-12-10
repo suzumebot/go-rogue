@@ -50,7 +50,52 @@ const GEN = (() => {
     over: !!game.over, busy: !!game.busy, keepModal: keepModalOpen(), inkyoNote: game.inkyoNote || "",
     slot: game.slot, patIdx: game.patIdx, phase2: !!game.phase2,
     last: game.last ? [game.last.color, ...game.last.pts] : null, patCount: game.patCount || 0, orderPos: game.orderPos || 0, cpuLastKey: game.cpuLastKey || "",
+    marks: game.marks ? [game.marks.captured || [], game.marks.lost || []] : null,
+    text: texts(),
   });
+  // 画面に出す説明の文（2026-12-10 に足した。作者の判断：グループ1で移した説明の文を、試作と同じになるか確かめる）
+  // 文を作る関数（pointDesc・cardDesc・cpuSlotDesc・descLine）はそのまま呼ぶ。
+  // ①②③の欄の文字・札の補足と「置けない」・置く前の予告の文は、試作では画面を描く renderGame の中で作っているので、
+  // renderGame で描いてから画面の文字を読む。失敗したところは null（C# 側は比べない）
+  const T = f => { try { const v = f(); return v === undefined ? "" : v; } catch (e) { return null; } };
+  const nbsp = s => s.replace(/\u00a0/g, " ").trim();
+  // 手札が動く演出と、説明の文字の大きさ合わせは、画面の見た目だけのもの。何度も描くと遅いので、ここでは止めておく
+  animateHand = () => {}; fitDesc = () => {};
+  function texts() {
+    const n = game.n, nn = n * n, out = [];
+    game.descNote = ""; // 押した点の説明など、画面だけの状態は消しておく
+    out.push(["desc", T(descLine)]);
+    for (let p = 0; p < nn; p++) { const d = T(() => pointDesc(p)); if (d !== "") out.push(["pt", p, d]); }
+    game.hand.forEach((c, i) => out.push(["card", i, T(() => cardDesc(c, i === game.sel))]));
+    for (let i = 0; i < 3; i++) out.push(["slot", i, T(() => cpuSlotDesc(i))]);
+    const msg = game.msg, cursor = game.cursor;
+    const read = () => {
+      game.msg = ""; renderGame();
+      return {
+        notes: [...document.querySelectorAll("#g-cpu .chip")].map(el => { const em = el.querySelector("em"); return em ? nbsp(em.textContent) : ""; }),
+        cards: [...document.querySelectorAll("#g-hand .card")].map(el => [
+          [...el.querySelectorAll("b small")].map(x => x.textContent).join(""),
+          [...el.querySelectorAll(":scope > small")].map(x => x.textContent).join(""),
+        ]),
+        info: document.querySelector("#g-msg .mstat").textContent,
+      };
+    };
+    const r0 = T(read);
+    if (r0) {
+      r0.notes.forEach((t, i) => out.push(["note", i, t]));
+      r0.cards.forEach(([sub, block], i) => out.push(["sub", i, sub, block]));
+    }
+    // 置く前の予告：今のカーソルと、盤の6か所（手数でずらす）
+    if (!game.busy && !game.over && ((game.sel >= 0 && game.hand[game.sel]) || game.rendan)) {
+      const qs = [];
+      if (cursor >= 0) qs.push(cursor);
+      for (let k = 0; k < 6; k++) { const q = (Math.floor((k * nn) / 6) + game.moves) % nn; if (!qs.includes(q)) qs.push(q); }
+      for (const q of qs) { game.cursor = q; const r = T(read); out.push(["pv", q, r ? r.info : null]); }
+    }
+    game.msg = msg; game.cursor = cursor;
+    T(() => { renderGame(); });
+    return out;
+  }
   const modalEl = () => document.querySelector("#modal");
   const keepModalOpen = () => !modalEl().hidden && modalEl().innerHTML.includes("先送り石");
 
@@ -131,6 +176,10 @@ const GEN = (() => {
       const s3 = slot3();
       setRange3(computeRange(b, { ...s3, force: true }, game.lastPts, makeRng(1 + ri(1e6))) || (rnd() < 0.5 ? { r0: ri(n) - 1, c0: ri(n) - 1, h: 3, w: 3 } : null));
     }
+    // ③が範囲を予告する石（特殊な形か、効果つきの普通の石）なのに範囲がないときは、実際の対局と同じく「置き場所なし」にする
+    // （試作の newPattern は、範囲が決められないと必ず noRoom3 を付ける。2026-12-10 に直した。
+    //   前は、範囲がなく noRoom3 もない、実際には起きない局面を作っていて、③の欄が「残りnull通り」になっていた）
+    if (!game.range3 && !game.sealed && !game.noRoom3) { const s3 = slot3(); if (s3.s !== "normal" || s3.force) game.noRoom3 = true; }
     game.blocked3 = game.range3 ? remaining3(game.board) === 0 : false;
     const seed = 1 + ri(2e9);
     rng = makeRng(seed);

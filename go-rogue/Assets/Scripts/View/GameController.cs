@@ -44,6 +44,10 @@ namespace GoRogue.Game
         private TextMeshProUGUI _title;
         private TextMeshProUGUI _cpuName;
         private readonly TextMeshProUGUI[] _slots = new TextMeshProUGUI[3];
+        private readonly RectTransform[] _slotShapes = new RectTransform[3];
+        private readonly List<Image>[] _slotDots = { new List<Image>(), new List<Image>(), new List<Image>() };
+        private readonly string[] _slotShown = new string[3];
+        private readonly CanvasGroup[] _slotGroups = new CanvasGroup[3];
         private TextMeshProUGUI _slot3Status;
         private TextMeshProUGUI _score;
         private TextMeshProUGUI _piles;
@@ -56,6 +60,9 @@ namespace GoRogue.Game
         private Match _m;
         private int _hover = -1;
         private int _touchPending = -1;
+        private string _descNote;
+        private string _hoverDesc;
+        private readonly TextMeshProUGUI[] _slotNotes = new TextMeshProUGUI[3];
         private bool _cpuRunning;
 
         // 挑戦
@@ -145,7 +152,7 @@ namespace GoRogue.Game
             _title = Theme.Text(_headerBox, "Title", "", 36f, Theme.Ink, TextAlignmentOptions.Left);
             UiKit.Place(_title.rectTransform, Center, new Vector2(-250f, cy), new Vector2(540f, HeaderHeight));
             _hp = Theme.Text(_headerBox, "Hp", "", 32f, Theme.You, TextAlignmentOptions.Right);
-            UiKit.Place(_hp.rectTransform, Center, new Vector2(170f, cy), new Vector2(300f, HeaderHeight));
+            UiKit.Place(_hp.rectTransform, Center, new Vector2(140f, cy), new Vector2(300f, HeaderHeight)); // 右端を「メニュー」から 30 あける
             _menuButton = UiKit.CreateButton("Menu", _headerBox, "メニュー", 30f, OpenMenu, "se_button");
             UiKit.Place((RectTransform)_menuButton.transform, Center, new Vector2(420f, cy), new Vector2(200f, 70f));
         }
@@ -162,12 +169,25 @@ namespace GoRogue.Game
             for (int i = 0; i < 3; i++)
             {
                 int index = i;
-                var b = UiKit.CreateButton("Slot" + i, _barBox, "", 26f, () => DescribeSlot(index));
-                UiKit.Place((RectTransform)b.transform, Center, new Vector2(40f + i * 170f, cy), new Vector2(160f, BarHeight - 30f));
+                var b = UiKit.CreateButton("Slot" + i, _barBox, "", 22f, () => DescribeSlot(index));
+                var rt = (RectTransform)b.transform;
+                UiKit.Place(rt, Center, new Vector2(40f + i * 170f, cy), new Vector2(160f, BarHeight - 16f));
+                _slotGroups[i] = b.gameObject.AddComponent<CanvasGroup>();
+                // 上に①②③と石の名前、下に形の図（CPU の石なので白）
                 _slots[i] = b.GetComponentInChildren<TextMeshProUGUI>();
+                _slots[i].alignment = TextAlignmentOptions.Top;
+                _slots[i].rectTransform.offsetMin = new Vector2(6f, 0f);
+                _slots[i].rectTransform.offsetMax = new Vector2(-6f, -6f);
                 _slots[i].enableAutoSizing = true;
-                _slots[i].fontSizeMin = 16f;
-                _slots[i].fontSizeMax = 26f;
+                _slots[i].fontSizeMin = 14f;
+                _slots[i].fontSizeMax = 22f;
+                _slotShapes[i] = UiKit.CreateRect("Shape", rt);
+                UiKit.Place(_slotShapes[i], new Vector2(0.5f, 0f), new Vector2(0f, 62f), new Vector2(90f, 56f));
+                _slotNotes[i] = Theme.Text(rt, "Note", "", 17f, Theme.Sub);
+                UiKit.Place(_slotNotes[i].rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 17f), new Vector2(156f, 28f));
+                _slotNotes[i].enableAutoSizing = true;
+                _slotNotes[i].fontSizeMin = 11f;
+                _slotNotes[i].fontSizeMax = 17f;
             }
         }
 
@@ -175,9 +195,15 @@ namespace GoRogue.Game
         {
             float cy = BandCenter(ScoreTop, ScoreHeight);
             _score = Theme.Text(_scoreBox, "ScoreText", "", 30f, Theme.Ink, TextAlignmentOptions.Left);
-            UiKit.Place(_score.rectTransform, Center, new Vector2(-180f, cy), new Vector2(680f, ScoreHeight));
+            UiKit.Place(_score.rectTransform, Center, new Vector2(-195f, cy), new Vector2(650f, ScoreHeight));
             _piles = Theme.Text(_scoreBox, "Piles", "", 24f, Theme.Sub, TextAlignmentOptions.Right);
-            UiKit.Place(_piles.rectTransform, Center, new Vector2(330f, cy), new Vector2(380f, ScoreHeight));
+            UiKit.Place(_piles.rectTransform, Center, new Vector2(335f, cy), new Vector2(370f, ScoreHeight));
+            foreach (var t in new[] { _score, _piles })
+            {
+                t.enableAutoSizing = true;
+                t.fontSizeMin = 14f;
+                t.fontSizeMax = t.fontSize;
+            }
         }
 
         private void BuildHand()
@@ -187,7 +213,7 @@ namespace GoRogue.Game
             float x0 = -(w + gap) * 3f;
             for (int i = 0; i < Match.HandMax; i++)
             {
-                _tiles[i] = new CardTile(_handBox, "Card" + i, new Vector2(x0 + i * (w + gap), cy), new Vector2(w, HandHeight - 12f), i, OnTile);
+                _tiles[i] = new CardTile(_handBox, "Card" + i, new Vector2(x0 + i * (w + gap), cy), new Vector2(w, HandHeight - 12f), i, OnTile, OnTileEnter, OnTileExit);
             }
         }
 
@@ -265,6 +291,22 @@ namespace GoRogue.Game
 
             _m.SelectCard(i);
             _touchPending = -1;
+            _descNote = null;
+            Refresh();
+        }
+
+        private void OnTileEnter(int i)
+        {
+            if (_m != null && i < _m.Hand.Count)
+            {
+                _hoverDesc = _m.CardDesc(_m.Hand[i], false);
+                Refresh();
+            }
+        }
+
+        private void OnTileExit()
+        {
+            _hoverDesc = null;
             Refresh();
         }
 
@@ -276,13 +318,67 @@ namespace GoRogue.Game
             }
 
             _hover = p;
+            // 手札を選んでいない時は、乗せた点の説明を出す（PC）
+            _hoverDesc = _m.Sel < 0 && _m.Rendan == null && p >= 0 && _m.PointDesc(p) != "" ? _m.PointDesc(p) : null;
             Refresh();
+        }
+
+        /// <summary>石のある点を押した時、置く操作ではなく説明にするか（試作の overStone と同じ）</summary>
+        private bool OverStone(int p)
+        {
+            if (_m.Sel < 0)
+            {
+                return true;
+            }
+
+            var pv = _m.Preview(p);
+            if (pv != null && (pv.Kuzushi >= 0 || pv.DodaiAt >= 0))
+            {
+                return false;
+            }
+
+            return !(pv != null && pv.Pts.Length > 0 && System.Array.IndexOf(pv.Pts, p) < 0);
         }
 
         private void OnBoardPressed(int p, bool mouse)
         {
+            if (_m == null || OverlayOpen)
+            {
+                return;
+            }
+
+            string pd = _m.PointDesc(p);
             if (!Ready)
             {
+                if (pd != "")
+                {
+                    _descNote = pd;
+                    Refresh();
+                }
+
+                return;
+            }
+
+            // 石のある点は置けないので、説明だけ出す（歩石で動かす石を選ぶ時や、オセロの間の点などは除く）
+            if (pd != "" && _m.Board[p] != Colors.Empty && _m.Rendan == null && SelectedAction != "ayumi" && OverStone(p))
+            {
+                _descNote = pd;
+                Refresh();
+                return;
+            }
+
+            if (_m.Sel < 0 && _m.Rendan == null)
+            {
+                if (pd != "")
+                {
+                    _descNote = pd;
+                }
+                else
+                {
+                    _m.Msg = "先に手札を選ぶ";
+                }
+
+                Refresh();
                 return;
             }
 
@@ -344,6 +440,7 @@ namespace GoRogue.Game
                 return;
             }
 
+            _descNote = null;
             _m.PlayerPlace();
             AfterStep();
         }
@@ -454,18 +551,37 @@ namespace GoRogue.Game
             {
                 var s = m.SlotAt(i);
                 string head = new[] { "①", "②", "③" }[i];
-                _slots[i].text = head + "\n" + Match.SlotName(s);
-                _slots[i].color = i < m.Slot ? new Color(Theme.Cpu.r, Theme.Cpu.g, Theme.Cpu.b, 0.35f) : i == m.Slot ? Theme.You : Theme.Cpu;
+                _slots[i].text = head + Match.SlotName(s);
+                _slots[i].color = i == m.Slot ? Theme.You : Theme.Cpu;
+                _slotGroups[i].alpha = i < m.Slot ? 0.4f : 1f; // 打った手は薄く
+                string shape = s.S == "mimic" ? Shapes.Normal : s.S;
+                if (_slotShown[i] != shape)
+                {
+                    _slotShown[i] = shape;
+                    ShapeIcon.Clear(_slotDots[i]);
+                    ShapeIcon.Draw(_slotShapes[i], shape, 0, UiKit.StoneWhite, _slotDots[i]);
+                }
             }
 
-            int? rem = m.Remaining3(m.Board);
-            _slot3Status.text = m.Blocked3 ? "③を封じた！" : m.NoRoom3 ? "③は大技なし" : rem != null ? $"③の残り {rem}通り" : "";
+            for (int i = 0; i < 3; i++)
+            {
+                string note = m.SlotNote(i);
+                _slotNotes[i].text = note;
+                _slotNotes[i].color = note == "封じた！" || note == "罠で休み" || note == "足止め" || note == "縛り" || note == "乗っ取り予約" ? Theme.You : Theme.Sub;
+            }
+
+            _slot3Status.text = $"コミ {m.Komi.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
 
             // 得点
             var sc = m.ScoreNow();
             string komi = m.Komi.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            _score.text = $"あなた <b>{sc.P}</b>　CPU <b>{sc.C}</b>＋コミ{komi}　<size=80%>あと{m.ActionsLeft}手</size>";
-            _piles.text = $"山{m.Draw.Count}・捨て{m.Discard.Count}・除外{m.Exile.Count}　手札{m.Hand.Count}/{Match.HandMax}";
+            // 今終わったときの勝ち負け（試作と同じ）
+            bool winning = sc.P > sc.C + m.Komi;
+            string judge = m.Over && m.Result != null ? (m.Result.Win ? "勝ち" : "負け") : winning ? "勝ち" : "負け";
+            string judgeColor = ColorUtility.ToHtmlStringRGB(judge == "勝ち" ? Theme.You : Theme.Cpu);
+            _score.text = $"{(m.Over ? "終局" : "今終わると")}　あなた <b>{sc.P}</b> ／ CPU <b>{sc.C}</b>＋コミ{komi}　<color=#{judgeColor}><b>{judge}</b></color>";
+            string left = m.Over ? "" : _cpuRunning ? "CPUが考え中…" : $"あと{m.ActionsLeft}手";
+            _piles.text = $"{left}　山{m.Draw.Count}・捨て{m.Discard.Count}・除外{m.Exile.Count}　手札{m.Hand.Count}/{Match.HandMax}";
 
             // 手札
             for (int i = 0; i < _tiles.Length; i++)
@@ -475,59 +591,48 @@ namespace GoRogue.Game
                 if (has)
                 {
                     var c = m.Hand[i];
-                    _tiles[i].Set(c, m.ShapeOfCard(c), i == m.Sel, m.CanPlaceAnywhere(c), i == m.Sel && m.Single, i == m.Sel ? m.Oi : 0);
+                    string block = m.CardBlock(c);
+                    _tiles[i].Set(c, m.ShapeOfCard(c), i == m.Sel, block == "" || block == "1つだけ可", i == m.Sel && m.Single, i == m.Sel ? m.Oi : 0, m.CardSub(c, i == m.Sel), block);
                 }
             }
 
-            // ボタン
+            // ボタン（使えない時は押せなくする）
             bool ready = Ready;
+            int point = _touchPending >= 0 ? _touchPending : _hover;
+            bool kumotsu = SelectedAction == "kumotsu" && m.Rendan == null;
             string gauge = m.Chara == "acro" ? "持ち替え" : m.Chara == "tact" ? "策" : (m.Single ? "1つだけ中" : "1つだけ");
-            _gaugeButton.GetComponentInChildren<TextMeshProUGUI>().text = $"{gauge} {m.Reserve}<size=60%>/{Match.ReserveMax} Q</size>";
-            foreach (var b in new[] { _rotateButton, _flipButton, _gaugeButton, _passButton, _placeButton })
+            // 目盛り: 貯まった分は●、普通の石を1回打って半分貯まったら◐、空は○
+            string dots = new string('●', m.Reserve);
+            if (m.Reserve < Match.ReserveMax)
             {
-                b.interactable = ready;
+                dots += m.ReserveStepCount > 0 ? "◐" : "○";
+                dots += new string('○', Mathf.Max(0, Match.ReserveMax - m.Reserve - 1));
             }
 
-            _placeButton.GetComponentInChildren<TextMeshProUGUI>().text = m.Over ? "次へ <size=60%>Enter</size>" : SelectedAction == "kumotsu" && m.Rendan == null ? "使う <size=60%>Enter</size>" : "置く <size=60%>Enter</size>";
-            _placeButton.interactable = ready || (m.Over && _summary != null);
+            _gaugeButton.GetComponentInChildren<TextMeshProUGUI>().text = $"{gauge}\n<size=70%>{dots}</size>";
+            _rotateButton.interactable = ready && m.Sel >= 0;
+            _flipButton.interactable = ready && m.Sel >= 0;
+            _gaugeButton.interactable = ready && m.Rendan == null && (m.Reserve > 0 || m.Single);
+            _passButton.interactable = ready && m.Rendan == null;
+            _placeButton.GetComponentInChildren<TextMeshProUGUI>().text = m.Over ? "次へ <size=60%>Enter</size>" : kumotsu ? "使う <size=60%>Enter</size>" : "置く <size=60%>Enter</size>";
+            _placeButton.interactable = (ready && (kumotsu || (point >= 0 && (m.Sel >= 0 || m.Rendan != null)))) || (m.Over && _summary != null);
             RefreshHeader();
 
-            // メッセージ: 上段は選んだ石や予告、下段は起きたこと
-            string desc = "";
-            if (m.Rendan != null)
+            // メッセージ: 上段は選んだ札や押した点の説明、下段は置く候補の結果か、起きたこと
+            string desc = _hoverDesc ?? _descNote;
+            if (desc == null)
             {
-                desc = m.Rendan == "yoyaku" ? "予約石：予約する空き点を押す" : m.Rendan == "fuji" ? "封じ石：③の範囲の中にもう1つ置く" : "連打石：もう1か所に置く";
-            }
-            else if (m.Sel >= 0 && m.Sel < m.Hand.Count)
-            {
-                var c = m.Hand[m.Sel];
-                desc = $"<b>{c.Label}</b>：{(m.Single ? "1つだけ（普通の石1つとして置く）" : c.Def.Desc)}";
+                desc = m.Rendan == "yoyaku" ? "予約石：予約する空き点を押す" : m.Rendan == "fuji" ? "封じ石：③の範囲の中にもう1つ置く" : m.Rendan == "rendan" ? "連打石：もう1か所に置く" : m.DescLine();
             }
 
-            if (pv != null)
+            string info = m.PreviewInfo(pv);
+            if (pv != null && pv.Bad != null)
             {
-                if (pv.Bad != null)
-                {
-                    desc = "<color=#B4472C>" + pv.Bad + "</color>";
-                }
-                else if (pv.Res != null)
-                {
-                    int? before = m.Remaining3(m.Board);
-                    string info = (pv.Res.Captured.Count > 0 ? $"{pv.Res.Captured.Count}つ取れる。" : "") + (pv.Res.Lost.Count > 0 ? $"自分の石が{pv.Res.Lost.Count}つ取られる。" : "");
-                    if (before != null && pv.Rem != null && before != pv.Rem)
-                    {
-                        info += pv.Rem == 0 ? "③を封じる！" : $"③の残り {before} → {pv.Rem}通り。";
-                    }
-
-                    if (info != "")
-                    {
-                        desc = info;
-                    }
-                }
+                info = "<color=#B4472C>" + info + "</color>";
             }
 
             _descText.text = desc;
-            _statusText.text = _cpuRunning ? "CPU の番…" : m.Msg;
+            _statusText.text = info != "" ? info : m.Msg;
         }
 
         private void DescribeSlot(int i)
@@ -537,9 +642,8 @@ namespace GoRogue.Game
                 return;
             }
 
-            var s = _m.SlotAt(i);
-            string d = GameData.ShapeDesc.TryGetValue(s.Fx ?? s.S, out var t) ? t : Match.SlotName(s);
-            _descText.text = $"<b>{new[] { "①", "②", "③" }[i]} {Match.SlotName(s)}</b>：{d}";
+            _descNote = _m.CpuSlotDesc(i);
+            Refresh();
         }
 
         private void ShowFx()
@@ -601,7 +705,7 @@ namespace GoRogue.Game
 
             if (Input.GetKeyDown(KeyCode.Escape) && OverlayOpen && _overlayClosable)
             {
-                CloseOverlay();
+                DismissOverlay();
             }
 
             if (_m != null && _m.Over && !OverlayOpen && _summary != null && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)))
@@ -643,6 +747,13 @@ namespace GoRogue.Game
             if (Input.GetKeyDown(KeyCode.P))
             {
                 OnPass();
+            }
+
+            // テスト用: Shift＋W でこの局を勝ちにする
+            if (Input.GetKeyDown(KeyCode.W) && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) && _run != null && _m == _run.Match)
+            {
+                _m.FinishBattle(false, true, false);
+                AfterStep();
             }
 
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))

@@ -22,9 +22,16 @@ namespace GoRogue.Game
         private TextMeshProUGUI[] _labels;
         private TextMeshProUGUI[] _marks;
         private Image[] _ghosts;
+        private Image[] _areas;
         private TextMeshProUGUI[] _previewMarks;
-        private Image _last;
+        private Image[] _lastDots;
+        private Image[] _rings;
+        private Image[] _gone;
+        private Image[] _convs;
         private Image _moveFrom;
+        private readonly Image[] _sandan = new Image[4];
+        private Image _arrowLine;
+        private TextMeshProUGUI _arrowHead;
         private readonly Image[] _frame = new Image[4];
         private TextMeshProUGUI _frameTag;
         private Image _frameTagBack;
@@ -61,11 +68,29 @@ namespace GoRogue.Game
             }
 
             view.LayoutLines(1f);
+            // 星: 真ん中と、7路以上は四隅（3線目）
+            var stars = new List<int>();
             if (n % 2 == 1)
             {
+                stars.Add(n * n / 2);
+            }
+
+            if (n >= 7)
+            {
+                foreach (int a in new[] { 2, n - 3 })
+                {
+                    foreach (int b in new[] { 2, n - 3 })
+                    {
+                        stars.Add(a * n + b);
+                    }
+                }
+            }
+
+            foreach (int sp in stars)
+            {
                 var dot = UiKit.CreateImage("Star", wood.transform, Theme.Grid, UiKit.Circle);
-                float d = view._spacing * 0.14f;
-                UiKit.Place(dot.rectTransform, new Vector2(0.5f, 0.5f), view.PointPosition(n * n / 2), new Vector2(d, d));
+                float d = view._spacing * 0.13f;
+                UiKit.Place(dot.rectTransform, new Vector2(0.5f, 0.5f), view.PointPosition(sp), new Vector2(d, d));
             }
 
             int area = n * n;
@@ -87,6 +112,8 @@ namespace GoRogue.Game
             var stoneLayer = UiKit.CreateRect("Stones", wood.transform);
             UiKit.Stretch(stoneLayer);
             view._stones = new Image[area];
+            view._rings = new Image[area];
+            view._lastDots = new Image[area];
             view._labels = new TextMeshProUGUI[area];
             view._marks = new TextMeshProUGUI[area];
             for (int i = 0; i < area; i++)
@@ -95,10 +122,41 @@ namespace GoRogue.Game
                 UiKit.Place(stone.rectTransform, new Vector2(0.5f, 0.5f), view.PointPosition(i), new Vector2(stoneSize, stoneSize));
                 stone.gameObject.SetActive(false);
                 view._stones[i] = stone;
+                var ring = UiKit.CreateImage("Ring", stone.transform, Color.white, UiKit.Ring);
+                UiKit.Place(ring.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(stoneSize * 0.92f, stoneSize * 0.92f));
+                ring.gameObject.SetActive(false);
+                view._rings[i] = ring;
                 var label = Theme.Text(stone.transform, "Label", "", stoneSize * 0.5f, Color.white);
                 UiKit.Stretch(label.rectTransform);
                 label.fontStyle = FontStyles.Bold;
                 view._labels[i] = label;
+                var lastDot = UiKit.CreateImage("LastDot", stone.transform, Theme.You, UiKit.Circle);
+                UiKit.Place(lastDot.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(stoneSize * 0.34f, stoneSize * 0.34f));
+                lastDot.gameObject.SetActive(false);
+                view._lastDots[i] = lastDot;
+            }
+
+            // 終局のあとの地の印（空き点に小さな四角。黒の地は黒、白の地は白）
+            var areaLayer = UiKit.CreateRect("Areas", wood.transform);
+            UiKit.Stretch(areaLayer);
+            view._areas = new Image[area];
+            for (int i = 0; i < area; i++)
+            {
+                var sq = UiKit.CreateImage("Area" + i, areaLayer, Color.black);
+                UiKit.Place(sq.rectTransform, new Vector2(0.5f, 0.5f), view.PointPosition(i), new Vector2(view._spacing * 0.32f, view._spacing * 0.32f));
+                UiKit.Glow(sq, new Color(0.33f, 0.33f, 0.33f), 1.5f);
+                sq.gameObject.SetActive(false);
+                view._areas[i] = sq;
+            }
+
+            // 直前の手で取られて消えた石の跡
+            view._gone = new Image[area];
+            for (int i = 0; i < area; i++)
+            {
+                var g = UiKit.CreateImage("Gone" + i, areaLayer, new Color(0.45f, 0.3f, 0.2f, 0.55f), UiKit.Ring);
+                UiKit.Place(g.rectTransform, new Vector2(0.5f, 0.5f), view.PointPosition(i), new Vector2(stoneSize * 0.6f, stoneSize * 0.6f));
+                g.gameObject.SetActive(false);
+                view._gone[i] = g;
             }
 
             var markLayer = UiKit.CreateRect("Marks", wood.transform);
@@ -111,9 +169,6 @@ namespace GoRogue.Game
                 view._marks[i] = mark;
             }
 
-            view._last = UiKit.CreateImage("Last", wood.transform, Theme.You, UiKit.Ring);
-            view._last.rectTransform.sizeDelta = new Vector2(stoneSize * 1.08f, stoneSize * 1.08f);
-            view._last.gameObject.SetActive(false);
             view._moveFrom = UiKit.CreateImage("MoveFrom", wood.transform, Theme.You, UiKit.Ring);
             view._moveFrom.rectTransform.sizeDelta = new Vector2(stoneSize * 1.2f, stoneSize * 1.2f);
             view._moveFrom.gameObject.SetActive(false);
@@ -134,6 +189,28 @@ namespace GoRogue.Game
                 pm.gameObject.SetActive(false);
                 view._previewMarks[i] = pm;
             }
+
+            // 予告: 色が変わる石の輪、散弾石の 3×3 の枠、向きの矢印
+            view._convs = new Image[area];
+            for (int i = 0; i < area; i++)
+            {
+                var c = UiKit.CreateImage("Conv" + i, ghostLayer, Theme.You, UiKit.Ring);
+                UiKit.Place(c.rectTransform, new Vector2(0.5f, 0.5f), view.PointPosition(i), new Vector2(stoneSize * 1.08f, stoneSize * 1.08f));
+                c.gameObject.SetActive(false);
+                view._convs[i] = c;
+            }
+
+            for (int i = 0; i < 4; i++)
+            {
+                view._sandan[i] = UiKit.CreateImage("Sandan" + i, ghostLayer, Theme.You);
+                view._sandan[i].gameObject.SetActive(false);
+            }
+
+            view._arrowLine = UiKit.CreateImage("ArrowLine", ghostLayer, Theme.You);
+            view._arrowLine.gameObject.SetActive(false);
+            view._arrowHead = Theme.Text(ghostLayer, "ArrowHead", "▲", view._spacing * 0.42f, Theme.You);
+            view._arrowHead.rectTransform.sizeDelta = new Vector2(view._spacing * 0.5f, view._spacing * 0.5f);
+            view._arrowHead.gameObject.SetActive(false);
 
             return view;
         }
@@ -227,6 +304,7 @@ namespace GoRogue.Game
             var b = m.Board;
             var cpuBan = m.CpuBan();
             var pBan = m.PBan();
+            var owner = m.Over ? Capture.AreaScore(b).Owner : null;
             for (int p = 0; p < b.Area; p++)
             {
                 int v = b[p];
@@ -242,6 +320,15 @@ namespace GoRogue.Game
                         label = v == Colors.P ? m.MetaLabel(rec) : (rec.Fake ? "偽" : rec.Label ?? "");
                     }
 
+                    // 守りの輪: 盾は藍、杭は焦げ茶、鎧は灰（あなたの石だけ）
+                    var ringColor = Color.clear;
+                    if (v == Colors.P && rec != null)
+                    {
+                        ringColor = rec.Shield ? Theme.Cpu : rec.Perm ? Theme.Hex(0x5B3F14) : rec.Armor ? Theme.Hex(0x9A958C) : Color.clear;
+                    }
+
+                    _rings[p].gameObject.SetActive(ringColor.a > 0f);
+                    _rings[p].color = ringColor;
                     _labels[p].text = label;
                     _labels[p].color = v == Colors.P ? Color.white : Theme.Ink;
                     _labels[p].fontSize = (label.Length >= 2 ? 0.36f : 0.5f) * _spacing * 0.94f;
@@ -285,24 +372,41 @@ namespace GoRogue.Game
                     }
                 }
 
-                _marks[p].text = mark;
+                _marks[p].text = m.Over ? "" : mark;
                 _marks[p].color = color;
+                bool showArea = owner != null && v == Colors.Empty && owner[p] != 0;
+                _areas[p].gameObject.SetActive(showArea);
+                if (showArea)
+                {
+                    _areas[p].color = owner[p] == Colors.P ? new Color(0.07f, 0.07f, 0.09f) : Color.white;
+                }
                 _ghosts[p].gameObject.SetActive(false);
                 _previewMarks[p].gameObject.SetActive(false);
+                _convs[p].gameObject.SetActive(false);
+                _lastDots[p].gameObject.SetActive(false);
+                _gone[p].gameObject.SetActive(!m.Over && v == Colors.Empty && m.Marks != null && (m.Marks.Captured.Contains(p) || m.Marks.Lost.Contains(p)));
             }
 
-            // 直前の手（最後の1つに印）
-            if (m.Last != null && m.Last.Pts.Length > 0)
+            // 直前の手（置いた石すべてに小さな点）
+            if (m.Last != null)
             {
-                int lp = m.Last.Pts[m.Last.Pts.Length - 1];
-                _last.gameObject.SetActive(true);
-                _last.rectTransform.anchoredPosition = PointPosition(lp);
-                _last.color = m.Last.Color == Colors.P ? Theme.You : Theme.Cpu;
+                foreach (int lp in m.Last.Pts)
+                {
+                    if (b[lp] != Colors.Empty)
+                    {
+                        _lastDots[lp].gameObject.SetActive(true);
+                        _lastDots[lp].color = b[lp] == Colors.P ? Theme.Hex(0xE8604A) : Theme.You;
+                    }
+                }
             }
-            else
+
+            foreach (var f in _sandan)
             {
-                _last.gameObject.SetActive(false);
+                f.gameObject.SetActive(false);
             }
+
+            _arrowLine.gameObject.SetActive(false);
+            _arrowHead.gameObject.SetActive(false);
 
             _moveFrom.gameObject.SetActive(m.MoveFrom >= 0);
             if (m.MoveFrom >= 0)
@@ -363,7 +467,14 @@ namespace GoRogue.Game
                     Ghost(q, Colors.P, 0.25f);
                 }
 
+                int cr = pv.Center / _n, cc = pv.Center % _n;
+                FrameRect(_sandan, cr - 1, cc - 1, 3, 3, Theme.You, Mathf.Max(3f, _spacing * 0.04f));
                 return;
+            }
+
+            if (pv.Pick >= 0)
+            {
+                Conv(pv.Pick);
             }
 
             var pts = pv.Placed ?? pv.Pts;
@@ -379,30 +490,110 @@ namespace GoRogue.Game
                 Ghost(q, color, bad ? 0.25f : Theme.GhostAlpha);
             }
 
+            foreach (int q in pv.Conv)
+            {
+                Conv(q);
+            }
+
+            if (pv.Skip != null)
+            {
+                foreach (int q in pv.Skip)
+                {
+                    Mark(q, Theme.Sub, 0.5f);
+                }
+            }
+
             if (pv.Occ != null)
             {
                 foreach (int q in pv.Occ)
                 {
-                    Mark(q, Theme.LostMark);
+                    Mark(q, Theme.LostMark, 1f);
                 }
             }
 
             if (pv.MarkX >= 0)
             {
-                Mark(pv.MarkX, Theme.You);
+                Mark(pv.MarkX, bad ? Theme.Sub : Theme.You, 1f);
+            }
+
+            // 歩石: 動かす石から行き先への矢印
+            if (pv.MoveFrom >= 0 && pv.Pts.Length > 0)
+            {
+                Arrow(PointPosition(pv.MoveFrom), PointPosition(pv.Pts[0]));
+            }
+
+            // 向きのある石（伸び石・跳ね石・寝返り石・入れ替え石・白黒二子石）: 跳ねた先があればそこまで、なければ1マス半先まで
+            if (m.Sel >= 0 && m.Sel < m.Hand.Count && !m.Single && pv.Pts.Length > 0)
+            {
+                var def = m.Hand[m.Sel].Def;
+                if (def.Effect == "nobi" || def.Dir)
+                {
+                    int p0 = pv.Pts[0], d = m.Oi % 4;
+                    int[] dr = { -1, 0, 1, 0 }, dc = { 0, 1, 0, -1 };
+                    float len = 1.6f;
+                    if (pv.Extra.Count > 0)
+                    {
+                        int e = pv.Extra[0];
+                        len = Mathf.Max(Mathf.Abs(e % _n - p0 % _n), Mathf.Abs(e / _n - p0 / _n)) - 0.45f;
+                    }
+
+                    var from = PointPosition(p0);
+                    Arrow(from, from + new Vector2(dc[d], -dr[d]) * _spacing * len);
+                }
             }
 
             if (pv.Res != null && !bad)
             {
                 foreach (int q in pv.Res.Captured)
                 {
-                    Mark(q, Theme.CaptureMark);
+                    Mark(q, Theme.CaptureMark, 1f);
                 }
 
                 foreach (int q in pv.Res.Lost)
                 {
-                    Mark(q, Theme.LostMark);
+                    Mark(q, Theme.LostMark, 1f);
                 }
+            }
+        }
+
+        private void Conv(int q)
+        {
+            _convs[q].gameObject.SetActive(true);
+        }
+
+        private void Arrow(Vector2 from, Vector2 to)
+        {
+            var dir = to - from;
+            float len = dir.magnitude;
+            if (len < 1f)
+            {
+                return;
+            }
+
+            float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+            float t = Mathf.Max(4f, _spacing * 0.07f);
+            UiKit.Place(_arrowLine.rectTransform, new Vector2(0.5f, 0.5f), (from + to) / 2f, new Vector2(len, t));
+            _arrowLine.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle);
+            _arrowLine.gameObject.SetActive(true);
+            _arrowHead.rectTransform.anchoredPosition = to;
+            _arrowHead.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle - 90f);
+            _arrowHead.gameObject.SetActive(true);
+        }
+
+        /// <summary>r0, c0 から h 行 w 列の枠を4本の線で描く（盤の外にはみ出してもよい）</summary>
+        private void FrameRect(Image[] lines, int r0, int c0, int h, int w, Color c, float t)
+        {
+            float half = _spacing / 2f, span = _spacing * (_n - 1);
+            float left = -span / 2f + c0 * _spacing - half, right = -span / 2f + (c0 + w - 1) * _spacing + half;
+            float top = span / 2f - r0 * _spacing + half, bottom = span / 2f - (r0 + h - 1) * _spacing - half;
+            float cx = (left + right) / 2f, cy = (top + bottom) / 2f, ww = right - left, hh = top - bottom;
+            Place(lines[0], new Vector2(cx, top), new Vector2(ww + t, t), c);
+            Place(lines[1], new Vector2(cx, bottom), new Vector2(ww + t, t), c);
+            Place(lines[2], new Vector2(left, cy), new Vector2(t, hh + t), c);
+            Place(lines[3], new Vector2(right, cy), new Vector2(t, hh + t), c);
+            foreach (var l in lines)
+            {
+                l.gameObject.SetActive(true);
             }
         }
 
@@ -414,9 +605,10 @@ namespace GoRogue.Game
             g.gameObject.SetActive(true);
         }
 
-        private void Mark(int q, Color c)
+        private void Mark(int q, Color c, float scale)
         {
             _previewMarks[q].color = c;
+            _previewMarks[q].fontSize = _spacing * 0.75f * scale;
             _previewMarks[q].gameObject.SetActive(true);
         }
     }

@@ -151,6 +151,7 @@ namespace GoRogue.Game
                 Msg = "CPU：罠にかかって、この1手は打てない（終局の判定には数えない）";
                 Callout("罠！", "CPUの1手が飛んだ", "you");
                 Last = null;
+                Marks = null;
                 BanNext = new HashSet<int>();
                 NerfNext = false;
                 CpuTurnBan = null;
@@ -205,6 +206,7 @@ namespace GoRogue.Game
             {
                 Msg = $"CPU：投了（{d.Why}）";
                 Last = null;
+                Marks = null;
                 FinishBattle(false, false, true);
                 return;
             }
@@ -368,6 +370,7 @@ namespace GoRogue.Game
                 Msg = $"CPU：パス（{d.Why}）";
                 Callout("パス", "CPU", "cpu");
                 Last = null;
+                Marks = null;
             }
             else
             {
@@ -391,6 +394,7 @@ namespace GoRogue.Game
                 }
 
                 Last = null;
+                Marks = null;
             }
 
             CpuAdvance();
