@@ -1,2 +1,2 @@
 go-common 0.6.0
-commit f64812f
+commit 1fa91b6
