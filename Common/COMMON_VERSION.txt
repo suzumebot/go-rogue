@@ -1,2 +1,2 @@
 go-common 0.6.0
-commit bbd14de（コミットしていない変更あり）
+commit f64812f
