@@ -19,7 +19,10 @@ function doPost(e) {
     if (body.token !== TOKEN) return reply({ ok: false, error: "token" });
     const data = body.data || {};
     const kind = String(data.kind || body.kind || "");
-    const cols = COLUMNS[kind];
+    // 知っている種類かは、COLUMNS が自分で持っている名前かで決める（2026-12-11 から）。
+    // COLUMNS[kind] だけで決めると、toString・constructor・__proto__ のような、どのオブジェクトにも最初からある名前が
+    // 「知っている種類」と誤って判定され、その名前のタブができたうえでエラーになっていた
+    const cols = Object.prototype.hasOwnProperty.call(COLUMNS, kind) ? COLUMNS[kind] : null;
     const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     if (!cols) { // 知らない種類は log タブにそのまま残す
       const sh = ss.getSheetByName("log") || ss.insertSheet("log");
