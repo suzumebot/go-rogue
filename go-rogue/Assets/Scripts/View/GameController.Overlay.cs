@@ -119,25 +119,46 @@ namespace GoRogue.Game
             return b;
         }
 
-        /// <summary>石の札のボタン（報酬・修行場）: 左にレア度の色、名前、レア度、説明。</summary>
+        /// <summary>石の札のボタン（報酬・最初の専用石・組む）: 左にレア度の色、石の形の絵、名前、レア度、説明。</summary>
         private Button OverlayCard(float x, float y, float w, float h, string key, UnityAction onClick, string extra = null)
         {
             var def = GameData.Card(key);
             var b = OverlayButton(x, y, w, h, "", onClick);
             var bar = UiKit.CreateImage("Rarity", b.transform, Theme.Rarity[Mathf.Clamp(def.Rar, 0, 4)]);
             UiKit.Place(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(6f, 0f), new Vector2(12f, h - 6f));
+            // 石の形の絵（試作と同じく、札の形をそのまま黒で描く）
+            StoneIcon(b.transform, def.Shape, new Vector2(0.5f, 1f), new Vector2(0f, -54f), new Vector2(84f, 72f));
             var name = Theme.Text(b.transform, "Name", $"<b>{def.Name}</b>{extra ?? ""}", 32f, Theme.Ink, TextAlignmentOptions.Top);
-            UiKit.Place(name.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -36f), new Vector2(w - 30f, 56f));
+            UiKit.Place(name.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -122f), new Vector2(w - 30f, 56f));
             name.enableAutoSizing = true;
             name.fontSizeMin = 18f;
             name.fontSizeMax = 32f;
             var rar = Theme.Text(b.transform, "Rar", GameData.RarNames[def.Rar], 22f, Theme.Sub, TextAlignmentOptions.Top);
-            UiKit.Place(rar.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -82f), new Vector2(w - 30f, 30f));
+            UiKit.Place(rar.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -166f), new Vector2(w - 30f, 30f));
             var desc = Theme.Text(b.transform, "Desc", def.Desc, 22f, Theme.Sub, TextAlignmentOptions.TopLeft);
-            UiKit.Place(desc.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -100f - (h - 116f) / 2f), new Vector2(w - 34f, h - 116f));
+            UiKit.Place(desc.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -184f - (h - 200f) / 2f), new Vector2(w - 34f, h - 200f));
             desc.enableAutoSizing = true;
             desc.fontSizeMin = 14f;
             desc.fontSizeMax = 22f;
+            return b;
+        }
+
+        /// <summary>石の形の小さな絵を置く（窓の中の一覧やボタン用）。</summary>
+        private static RectTransform StoneIcon(Transform parent, string shapeKey, Vector2 anchor, Vector2 position, Vector2 size)
+        {
+            var area = UiKit.CreateRect("Shape", parent);
+            UiKit.Place(area, anchor, position, size);
+            ShapeIcon.Draw(area, shapeKey, 0, UiKit.StoneBlack, new List<Image>());
+            return area;
+        }
+
+        /// <summary>石を選ぶボタン（捨て石・鍛える・組む・仕切り直し・先送り）: 左に石の形の小さな絵、右に名前（試作と同じ）。</summary>
+        private Button OverlayStoneButton(float x, float y, float w, float h, Card card, UnityAction onClick, bool selected = false)
+        {
+            var b = OverlayButton(x, y, w, h, card.Label, onClick, false, selected);
+            StoneIcon(b.transform, card.Def.Shape, new Vector2(0f, 0.5f), new Vector2(36f, 0f), new Vector2(46f, 46f));
+            var label = b.GetComponentInChildren<TextMeshProUGUI>();
+            label.margin = new Vector4(60f, 0f, 8f, 0f);
             return b;
         }
 
@@ -178,7 +199,7 @@ namespace GoRogue.Game
             for (int i = 0; i < others.Count; i++)
             {
                 var victim = others[i];
-                OverlayButton(-300f + (i % 3) * 300f, y - (i / 3) * 100f, 280f, 84f, victim.Label, () => { CloseOverlay(); _m.UseKumotsu(victim); AfterStep(); });
+                OverlayStoneButton(-300f + (i % 3) * 300f, y - (i / 3) * 100f, 280f, 84f, victim, () => { CloseOverlay(); _m.UseKumotsu(victim); AfterStep(); });
             }
         }
 
@@ -189,7 +210,7 @@ namespace GoRogue.Game
             for (int i = 0; i < hand.Count; i++)
             {
                 var c = hand[i];
-                OverlayButton(-300f + (i % 3) * 300f, y - (i / 3) * 100f, 280f, 84f, c.Label, () => { CloseOverlay(); _m.ChooseKeep(c); AfterStep(); });
+                OverlayStoneButton(-300f + (i % 3) * 300f, y - (i / 3) * 100f, 280f, 84f, c, () => { CloseOverlay(); _m.ChooseKeep(c); AfterStep(); });
             }
 
             y -= ((hand.Count + 2) / 3) * 100f + 10f;

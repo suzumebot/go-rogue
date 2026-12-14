@@ -120,7 +120,7 @@ namespace GoRogue.Game
                     for (int i = 0; i < list.Count; i++)
                     {
                         var c = list[i];
-                        OverlayButton(-300f + (i % 3) * 300f, y - (i / 3) * 90f, 284f, 78f, c.Label, () => { _run.RemoveCard(c.Id); next(); });
+                        OverlayStoneButton(-300f + (i % 3) * 300f, y - (i / 3) * 90f, 284f, 78f, c, () => { _run.RemoveCard(c.Id); next(); });
                     }
 
                     y -= ((list.Count + 2) / 3) * 90f + 10f;
@@ -178,7 +178,7 @@ namespace GoRogue.Game
             }
 
             y = OverlayText(y - 10f, $"この章のボス：{boss.Name}　{boss.TraitDesc ?? ""}\n{boss.Hint}", 22f, 90f);
-            OverlayButton(-200f, y - 10f, 340f, 70f, $"デッキを見る（{_run.Deck.Count}枚）", () => OpenDeck(_run.Deck, OpenMap));
+            OverlayButton(-200f, y - 10f, 340f, 70f, $"デッキを見る（{_run.Deck.Count}枚）", () => OpenDeckTabs(0, OpenMap));
             OverlayButton(200f, y - 10f, 340f, 70f, "最初からやり直す", () => ConfirmRestart(OpenMap)); // 閉じたらマップに戻る
         }
 
@@ -220,7 +220,7 @@ namespace GoRogue.Game
 
             if (_m == null || _m.Over || _m != _run.Match)
             {
-                OpenDeck(_run.Deck, null);
+                OpenDeckTabs(0, null);
                 return;
             }
 
@@ -228,9 +228,9 @@ namespace GoRogue.Game
             y -= 10f;
             OverlayButton(0f, y, 600f, 80f, "遊び方", () => OpenHowTo(OpenMenu));
             y -= 92f;
-            OverlayButton(0f, y, 600f, 80f, $"デッキを見る（{_run.Deck.Count}枚）", () => OpenDeck(_run.Deck, null));
+            OverlayButton(0f, y, 600f, 80f, $"デッキを見る（{_run.Deck.Count}枚）", () => OpenDeckTabs(0, null));
             y -= 92f;
-            OverlayButton(0f, y, 600f, 80f, "山・捨て札・除外を見る", OpenPiles);
+            OverlayButton(0f, y, 600f, 80f, "山・捨て札・除外を見る", () => OpenDeckTabs(1, null));
             y -= 92f;
             OverlayButton(0f, y, 600f, 80f, "この対局をあきらめる（3ダメージ）", () => { CloseOverlay(); _m.FinishBattle(true, false, false); AfterStep(); });
             y -= 92f;
@@ -300,39 +300,103 @@ namespace GoRogue.Game
             }
         }
 
-        private void OpenPiles()
-        {
-            // 山の順番は見せない（名前の順に並べる）
-            var draw = _m.Draw.OrderBy(c => c.Key).ToList();
-            float y = BeginOverlay("山・捨て札・除外", 1000f, true);
-            y = PileRow(y, $"山（{draw.Count}枚。順番は見えない）", draw);
-            y = PileRow(y, $"捨て札（{_m.Discard.Count}枚）", _m.Discard);
-            PileRow(y, $"除外（{_m.Exile.Count}枚）", _m.Exile);
-        }
+        // ---------------------------------------------------------------- 石の一覧（試作の deckModal）
 
-        private float PileRow(float y, string head, List<Card> list)
-        {
-            y = OverlayText(y, head, 26f, 44f);
-            string names = string.Join("、", list.GroupBy(c => c.Label).Select(g => g.Count() > 1 ? $"{g.Key}×{g.Count()}" : g.Key));
-            return OverlayText(y, names == "" ? "なし" : names, 22f, 200f);
-        }
+        /// <summary>対局中か（対局中は、デッキのほかに山・手札・捨て札・除外のタブを出す）。</summary>
+        private bool InBattle => _run != null && _m != null && _m == _run.Match && !_m.Over;
 
-        private void OpenDeck(List<Card> deck, Action back)
+        /// <summary>
+        /// 石の一覧の窓。対局中はタブでデッキ・山・手札・捨て札・除外を切り替える（start は最初に開くタブ）。
+        /// それ以外（マップ・報酬）はデッキだけ。back は「閉じる」と Esc で戻る先（null なら窓を閉じるだけ）。
+        /// </summary>
+        private void OpenDeckTabs(int start, Action back)
         {
-            var groups = deck.GroupBy(c => c.Label).OrderBy(g => -GameData.Card(g.First().Key).Rar).ToList();
-            float y = BeginOverlay($"デッキ（{deck.Count}枚）", 1000f, back == null);
-            for (int i = 0; i < groups.Count && i < 24; i++)
+            var tabs = new List<(string name, List<Card> list, string note)> { ("デッキ", _run.Deck, "持っている石すべて") };
+            if (InBattle)
             {
-                var g = groups[i];
-                var def = GameData.Card(g.First().Key);
-                var t = Theme.Text(_panel, "Card", $"<color=#{ColorUtility.ToHtmlStringRGB(Theme.Rarity[def.Rar])}>■</color> {g.Key}{(g.Count() > 1 ? " ×" + g.Count() : "")}", 24f, Theme.Ink, TextAlignmentOptions.Left);
-                UiKit.Place(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(-220f + (i % 2) * 440f, y - (i / 2) * 56f - 28f), new Vector2(420f, 52f));
+                tabs.Add(("山", _m.Draw, "これから引く石（順番は見えない）"));
+                tabs.Add(("手札", _m.Hand, "今の手札"));
+                tabs.Add(("捨て札", _m.Discard, "山が尽きたら、混ぜて山に戻る"));
+                tabs.Add(("除外", _m.Exile, "この対局の間だけ抜けている石"));
             }
 
-            if (back != null)
+            int cur = Mathf.Clamp(start, 0, tabs.Count - 1);
+            const float height = 1000f;
+            BeginOverlay("", height, true, back);
+
+            // タブ（閉じるボタンと同じ行。試作と同じく、名前と枚数）
+            for (int i = 0; i < tabs.Count; i++)
             {
-                OverlayButton(0f, y - ((Mathf.Min(groups.Count, 24) + 1) / 2) * 56f - 30f, 360f, 84f, "戻る", () => back(), true);
+                int index = i;
+                var t = OverlayButton(-342f + i * 144f, -18f, 136f, 58f, $"{tabs[i].name} {tabs[i].list.Count}", () => OpenDeckTabs(index, back), false, i == cur);
+                t.GetComponentInChildren<TextMeshProUGUI>().fontSize = 24f;
             }
+
+            float y = OverlayText(-88f, tabs[cur].note, 22f, 40f);
+            DeckList(tabs[cur].list, y - 6f, height + y - 26f);
+        }
+
+        /// <summary>
+        /// 石の一覧（試作の deckList）: 同じ石はまとめて枚数を出す。並びはレア度 → 名前 → ＋なしが先。
+        /// 1行に、レア度の色・形の絵・名前・説明（＋の石は＋の効果も）・枚数。行が多いときは、つかんで（ホイールで）動かせる。
+        /// </summary>
+        private void DeckList(List<Card> list, float top, float viewHeight)
+        {
+            if (list.Count == 0)
+            {
+                OverlayText(top, "なし", 26f, 50f);
+                return;
+            }
+
+            var groups = list.GroupBy(c => (c.Key, c.Plus))
+                .OrderBy(g => g.First().Def.Rar)
+                .ThenBy(g => g.First().Def.Name, StringComparer.Ordinal)
+                .ThenBy(g => g.Key.Plus ? 1 : 0)
+                .ToList();
+
+            const float rowH = 96f, rowGap = 8f, width = 900f;
+            var view = UiKit.CreateRect("List", _panel);
+            UiKit.Place(view, new Vector2(0.5f, 1f), new Vector2(0f, top - viewHeight / 2f), new Vector2(width, viewHeight));
+            view.gameObject.AddComponent<RectMask2D>();
+            var hit = view.gameObject.AddComponent<Image>(); // 行のすき間でもつかめるように、透明な面を敷く
+            hit.color = new Color(0f, 0f, 0f, 0f);
+            var content = UiKit.CreateRect("Content", view);
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = new Vector2(1f, 1f);
+            content.pivot = new Vector2(0.5f, 1f);
+            content.anchoredPosition = Vector2.zero;
+            content.sizeDelta = new Vector2(0f, groups.Count * (rowH + rowGap));
+            var scroll = view.gameObject.AddComponent<ScrollRect>();
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.viewport = view;
+            scroll.content = content;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 40f;
+
+            string plusNote = $"＋：形のまま置くと{ResName()}が1つ貯まる";
+            for (int i = 0; i < groups.Count; i++)
+            {
+                var card = groups[i].First();
+                var def = card.Def;
+                var row = UiKit.CreateImage("Row", content, Theme.Background);
+                var rt = row.rectTransform;
+                UiKit.Place(rt, new Vector2(0.5f, 1f), new Vector2(0f, -i * (rowH + rowGap) - rowH / 2f), new Vector2(width - 8f, rowH));
+                var bar = UiKit.CreateImage("Rarity", rt, Theme.Rarity[Mathf.Clamp(def.Rar, 0, 4)]);
+                UiKit.Place(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(4f, 0f), new Vector2(8f, rowH));
+                StoneIcon(rt, def.Shape, new Vector2(0f, 0.5f), new Vector2(50f, 0f), new Vector2(60f, 60f));
+                var name = Theme.Text(rt, "Name", $"<b>{card.Label}</b>", 26f, Theme.Ink, TextAlignmentOptions.Left);
+                UiKit.Place(name.rectTransform, new Vector2(0f, 1f), new Vector2(92f + 330f, -22f), new Vector2(660f, 36f));
+                var desc = Theme.Text(rt, "Desc", def.Desc + (card.Plus ? "　" + plusNote : ""), 19f, Theme.Sub, TextAlignmentOptions.TopLeft);
+                UiKit.Place(desc.rectTransform, new Vector2(0f, 1f), new Vector2(92f + 330f, -64f), new Vector2(660f, 50f));
+                desc.enableAutoSizing = true;
+                desc.fontSizeMin = 12f;
+                desc.fontSizeMax = 19f;
+                var count = Theme.Text(rt, "Count", $"<b>×{groups[i].Count()}</b>", 28f, Theme.Ink, TextAlignmentOptions.Right);
+                UiKit.Place(count.rectTransform, new Vector2(1f, 0.5f), new Vector2(-60f, 0f), new Vector2(100f, 50f));
+            }
+
+            Theme.ApplyFont(view);
         }
 
         private void OpenResult()
@@ -411,7 +475,7 @@ namespace GoRogue.Game
 
             y -= 480f;
             OverlayButton(-200f, y, 340f, 84f, "受け取らない", () => next());
-            OverlayButton(200f, y, 340f, 84f, $"デッキを見る（{_run.Deck.Count}枚）", () => OpenDeck(_run.Deck, () => OpenReward(next)));
+            OverlayButton(200f, y, 340f, 84f, $"デッキを見る（{_run.Deck.Count}枚）", () => OpenDeckTabs(0, () => OpenReward(next)));
         }
 
         // ---------------------------------------------------------------- 修行場
@@ -458,7 +522,7 @@ namespace GoRogue.Game
             for (int i = 0; i < list.Count; i++)
             {
                 var c = list[i];
-                OverlayButton(-300f + (i % 3) * 300f, y - (i / 3) * 90f, 284f, 78f, c.Label, () =>
+                OverlayStoneButton(-300f + (i % 3) * 300f, y - (i / 3) * 90f, 284f, 78f, c, () =>
                 {
                     _run.Forge(c.Id);
                     Notice("鍛えた！", $"{c.Label}になった。＋：形のまま置くと{ResName()}が1つ貯まる", LeaveRest, "進む");
@@ -479,7 +543,7 @@ namespace GoRogue.Game
             {
                 var c = list[i];
                 bool on = picked.Contains(c.Id);
-                OverlayButton(-300f + (i % 3) * 300f, y - (i / 3) * 84f, 284f, 74f, c.Label, () =>
+                OverlayStoneButton(-300f + (i % 3) * 300f, y - (i / 3) * 84f, 284f, 74f, c, () =>
                 {
                     var next = new List<int>(picked);
                     if (on)
@@ -492,7 +556,7 @@ namespace GoRogue.Game
                     }
 
                     OpenCombine(next);
-                }, false, on);
+                }, on);
             }
 
             y -= rows * 84f + 10f;

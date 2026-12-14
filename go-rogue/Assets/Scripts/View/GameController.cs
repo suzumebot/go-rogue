@@ -29,6 +29,7 @@ namespace GoRogue.Game
         private const float ScoreTop = 252f, ScoreHeight = 70f;
         private const float BoardTop = 328f, BoardSide = 1040f;
         private const float HandTop = 1378f, HandHeight = 236f;
+        private const float HandInfoHeight = 50f; // 手札の区画のうち、上の行（山・あと○手・貯めるもの・手札の枚数・捨・除）の高さ
         private const float ButtonsTop = 1622f, ButtonsHeight = 116f;
         private const float MessageTop = 1746f, MessageHeight = 166f;
 
@@ -50,7 +51,9 @@ namespace GoRogue.Game
         private readonly CanvasGroup[] _slotGroups = new CanvasGroup[3];
         private TextMeshProUGUI _slot3Status;
         private TextMeshProUGUI _score;
-        private TextMeshProUGUI _piles;
+        // 手札の上の行（試作と同じ並び）: 左に「山」・あと○手・貯めるもの、右に手札の枚数・「捨」・「除」
+        private Button _pileDraw, _pileDiscard, _pileExile;
+        private TextMeshProUGUI _leftText, _resText, _handCount;
         private readonly CardTile[] _tiles = new CardTile[Match.HandMax];
         private Button _rotateButton, _flipButton, _gaugeButton, _passButton, _placeButton;
         private TextMeshProUGUI _descText, _statusText;
@@ -194,27 +197,50 @@ namespace GoRogue.Game
         private void BuildScore()
         {
             float cy = BandCenter(ScoreTop, ScoreHeight);
-            _score = Theme.Text(_scoreBox, "ScoreText", "", 30f, Theme.Ink, TextAlignmentOptions.Left);
-            UiKit.Place(_score.rectTransform, Center, new Vector2(-195f, cy), new Vector2(650f, ScoreHeight));
-            _piles = Theme.Text(_scoreBox, "Piles", "", 24f, Theme.Sub, TextAlignmentOptions.Right);
-            UiKit.Place(_piles.rectTransform, Center, new Vector2(335f, cy), new Vector2(370f, ScoreHeight));
-            foreach (var t in new[] { _score, _piles })
+            _score = Theme.Text(_scoreBox, "ScoreText", "", 30f, Theme.Ink);
+            UiKit.Place(_score.rectTransform, Center, new Vector2(0f, cy), new Vector2(RefWidth - 40f, ScoreHeight));
+            _score.enableAutoSizing = true;
+            _score.fontSizeMin = 14f;
+            _score.fontSizeMax = 30f;
+        }
+
+        private void BuildHand()
+        {
+            // 手札の区画の上の端に、山・捨て札・除外のボタンと、あと○手・貯めるもの・手札の枚数の行を置き、その下に札を並べる
+            float top = BandCenter(HandTop, HandHeight) + HandHeight / 2f;
+            float infoY = top - HandInfoHeight / 2f;
+            _pileDraw = PileButton("PileDraw", -470f, infoY, 1);
+            _leftText = Theme.Text(_handBox, "Left", "", 28f, Theme.You, TextAlignmentOptions.Left);
+            UiKit.Place(_leftText.rectTransform, Center, new Vector2(-300f, infoY), new Vector2(200f, HandInfoHeight));
+            _resText = Theme.Text(_handBox, "Res", "", 26f, Theme.Ink, TextAlignmentOptions.Left);
+            UiKit.Place(_resText.rectTransform, Center, new Vector2(-80f, infoY), new Vector2(240f, HandInfoHeight));
+            _handCount = Theme.Text(_handBox, "HandCount", "", 22f, Theme.Sub, TextAlignmentOptions.Right);
+            UiKit.Place(_handCount.rectTransform, Center, new Vector2(210f, infoY), new Vector2(160f, HandInfoHeight));
+            _pileDiscard = PileButton("PileDiscard", 350f, infoY, 3);
+            _pileExile = PileButton("PileExile", 474f, infoY, 4);
+            foreach (var t in new[] { _leftText, _resText, _handCount })
             {
                 t.enableAutoSizing = true;
                 t.fontSizeMin = 14f;
                 t.fontSizeMax = t.fontSize;
             }
-        }
 
-        private void BuildHand()
-        {
-            float cy = BandCenter(HandTop, HandHeight);
+            float cardH = HandHeight - HandInfoHeight - 10f;
+            float cy = top - HandInfoHeight - 4f - cardH / 2f;
             const float w = 146f, gap = 6f;
             float x0 = -(w + gap) * 3f;
             for (int i = 0; i < Match.HandMax; i++)
             {
-                _tiles[i] = new CardTile(_handBox, "Card" + i, new Vector2(x0 + i * (w + gap), cy), new Vector2(w, HandHeight - 12f), i, OnTile, OnTileEnter, OnTileExit);
+                _tiles[i] = new CardTile(_handBox, "Card" + i, new Vector2(x0 + i * (w + gap), cy), new Vector2(w, cardH), i, OnTile, OnTileEnter, OnTileExit);
             }
+        }
+
+        /// <summary>山・捨て札・除外のボタン。押すと、そのタブを開いた石の一覧を出す（試作と同じ）。</summary>
+        private Button PileButton(string name, float x, float y, int tab)
+        {
+            var b = UiKit.CreateButton(name, _handBox, "", 24f, () => { if (InBattle && !OverlayOpen) { OpenDeckTabs(tab, null); } }, "se_button");
+            UiKit.Place((RectTransform)b.transform, Center, new Vector2(x, y), new Vector2(116f, HandInfoHeight - 6f));
+            return b;
         }
 
         private void BuildButtons()
@@ -580,8 +606,11 @@ namespace GoRogue.Game
             string judge = m.Over && m.Result != null ? (m.Result.Win ? "勝ち" : "負け") : winning ? "勝ち" : "負け";
             string judgeColor = ColorUtility.ToHtmlStringRGB(judge == "勝ち" ? Theme.You : Theme.Cpu);
             _score.text = $"{(m.Over ? "終局" : "今終わると")}　あなた <b>{sc.P}</b> ／ CPU <b>{sc.C}</b>＋コミ{komi}　<color=#{judgeColor}><b>{judge}</b></color>";
-            string left = m.Over ? "" : _cpuRunning ? "CPUが考え中…" : $"あと{m.ActionsLeft}手";
-            _piles.text = $"{left}　山{m.Draw.Count}・捨て{m.Discard.Count}・除外{m.Exile.Count}　手札{m.Hand.Count}/{Match.HandMax}";
+            _leftText.text = m.Over ? "" : _cpuRunning ? "<b>CPUが考え中…</b>" : $"<b>あと{m.ActionsLeft}手</b>";
+            _pileDraw.GetComponentInChildren<TextMeshProUGUI>().text = $"山 <b>{m.Draw.Count}</b>";
+            _pileDiscard.GetComponentInChildren<TextMeshProUGUI>().text = $"捨 <b>{m.Discard.Count}</b>";
+            _pileExile.GetComponentInChildren<TextMeshProUGUI>().text = $"除 <b>{m.Exile.Count}</b>";
+            _handCount.text = $"手札{m.Hand.Count}/{Match.HandMax}";
 
             // 手札
             for (int i = 0; i < _tiles.Length; i++)
@@ -609,7 +638,10 @@ namespace GoRogue.Game
                 dots += new string('○', Mathf.Max(0, Match.ReserveMax - m.Reserve - 1));
             }
 
-            _gaugeButton.GetComponentInChildren<TextMeshProUGUI>().text = $"{gauge}\n<size=70%>{dots}</size>";
+            // 貯めるものの目盛りは手札の上の行に出し（試作と同じ）、ボタンは名前とキーだけにする
+            string resShort = m.Chara == "acro" ? "持替" : m.Chara == "tact" ? "策" : "予備";
+            _resText.text = $"{resShort} {dots}";
+            _gaugeButton.GetComponentInChildren<TextMeshProUGUI>().text = $"{gauge} <size=60%>Q</size>";
             _rotateButton.interactable = ready && m.Sel >= 0;
             _flipButton.interactable = ready && m.Sel >= 0;
             _gaugeButton.interactable = ready && m.Rendan == null && (m.Reserve > 0 || m.Single);
