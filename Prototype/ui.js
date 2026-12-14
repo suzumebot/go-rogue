@@ -1095,11 +1095,11 @@ function endPlayerTurn() {
         const cand = neighbors(tip).filter(q => game.board.cells[q] === EMPTY);
         if (cand.length) next = pick(cand);
       }
-      if (next >= 0 && autoPlace(next, tip, g.type === "nobi" ? "伸び石" : "蔓石")) {
-        const r2 = game.meta.get(p);
-        if (r2) game.meta.set(p, { ...r2, grow: { ...g, tip: next, left: g.left - 1 } });
-        game.autoNote += g.type === "nobi" ? "伸び石が伸びた。" : "蔓石が伸びた。";
-      }
+      // 2026-12-14：回数は「伸びようとした回数」で数える（伸びられなかった手番も1回。4回試したら終わり、矢印も消える）
+      const placed = next >= 0 && autoPlace(next, tip, g.type === "nobi" ? "伸び石" : "蔓石");
+      const r2 = game.meta.get(p);
+      if (r2) game.meta.set(p, { ...r2, grow: { ...g, tip: placed ? next : g.tip, left: g.left - 1 } });
+      if (placed) game.autoNote += g.type === "nobi" ? "伸び石が伸びた。" : "蔓石が伸びた。";
     }
   }
   // 根性石と盾の期限（どちらも、置いた次の自分の手番の終わりまで）

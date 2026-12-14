@@ -967,16 +967,18 @@ namespace GoRogue.Game
                         }
                     }
 
-                    if (next >= 0 && AutoPlace(next, tip, g.Type == "nobi" ? "伸び石" : "蔓石"))
+                    // 2026-12-14：回数は「伸びようとした回数」で数える（伸びられなかった手番も1回。4回試したら終わり、矢印も消える）
+                    bool placed = next >= 0 && AutoPlace(next, tip, g.Type == "nobi" ? "伸び石" : "蔓石");
+                    var r2 = Meta.Get(p);
+                    if (r2 != null)
                     {
-                        var r2 = Meta.Get(p);
-                        if (r2 != null)
-                        {
-                            r2 = r2.Clone();
-                            r2.Grow = new GrowRec { Type = g.Type, Dir = g.Dir, Tip = next, Left = g.Left - 1 };
-                            Meta.Set(p, r2);
-                        }
+                        r2 = r2.Clone();
+                        r2.Grow = new GrowRec { Type = g.Type, Dir = g.Dir, Tip = placed ? next : g.Tip, Left = g.Left - 1 };
+                        Meta.Set(p, r2);
+                    }
 
+                    if (placed)
+                    {
                         AutoNote += g.Type == "nobi" ? "伸び石が伸びた。" : "蔓石が伸びた。";
                     }
                 }
