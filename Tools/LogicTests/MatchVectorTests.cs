@@ -150,6 +150,7 @@ static class MatchVectorTests
             Kekkai = F("kekkai"),
             Dodai = F("dodai"),
             Fake = F("fake"),
+            ArmorBroken = F("armorBroken"),
             Trap = r.TryGetProperty("trap", out var tr) ? tr.GetString() : null,
             Label = r.TryGetProperty("label", out var lb) ? lb.GetString() : "",
             Seq = I("seq"),
@@ -344,6 +345,7 @@ static class MatchVectorTests
         Flag("kekkai", r.Kekkai);
         Flag("dodai", r.Dodai);
         Flag("fake", r.Fake);
+        Flag("armorBroken", r.ArmorBroken);
         if (!string.IsNullOrEmpty(r.Trap))
         {
             f.Add("\"trap\":" + Str(r.Trap));

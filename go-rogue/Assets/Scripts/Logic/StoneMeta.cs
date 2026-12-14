@@ -79,6 +79,8 @@ namespace GoRogue.Game
         public bool Dodai;
         /// <summary>偽の石（逆オレオ。CPU の色だが、CPU の石がつながるとその連があなたの色に変わる）</summary>
         public bool Fake;
+        /// <summary>鎧が外れた（次の自分の手番の終わりに呼吸点がなければ取られる。2026-12-14 から）</summary>
+        public bool ArmorBroken;
         public TimerRec Timer;
         public GrowRec Grow;
         public CGrowRec CGrow;

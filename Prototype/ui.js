@@ -1025,7 +1025,11 @@ function handleEvents(events, mover) {
   let note = "";
   for (const e of events || []) {
     if (e.type === "guard") { note += "守った！"; fxText(e.p, "守った", mover === C ? "you" : "cpu"); }
-    else if (e.type === "armor") { note += "鎧が外れた！"; fxText(e.p, "鎧が外れた", "you"); fxRing(e.p, "you"); }
+    else if (e.type === "armor") {
+      note += "鎧が外れた！"; fxText(e.p, "鎧が外れた", "you"); fxRing(e.p, "you");
+      // 2026-12-14：鎧が外れた石は、次の自分の手番の終わりに呼吸点がなければ取られる（囲まれたまま残り続けないように）
+      const ar = game.meta.get(e.p); if (ar) game.meta.set(e.p, { ...ar, armorBroken: true });
+    }
     else if (e.type === "doll") { note += "身代わり人形が身代わりになった！"; fxText(e.p, "身代わり", "you"); fxRing(e.p, "you"); }
     // 罠・爆弾は、誰に取られても（自分の白黒二子石などで取らせても）発動する
     else if (e.type === "trap") note += springTrap(e);
@@ -1108,7 +1112,10 @@ function endPlayerTurn() {
     if (rec.shield && rec.shieldUntil <= t) game.meta.set(p, { ...game.meta.get(p), shield: false });
   }
   for (const [p, rec] of [...game.meta.entries()]) {
-    if ((rec.konjoUntil === t || rec.shieldUntil === t) && game.board.cells[p] === P) {
+    // 鎧が外れた石も、ここで呼吸点がなければ取られる（2026-12-14）
+    const broken = rec.armorBroken && game.meta.get(p);
+    if (broken) game.meta.set(p, { ...game.meta.get(p), armorBroken: false });
+    if ((rec.konjoUntil === t || rec.shieldUntil === t || broken) && game.board.cells[p] === P) {
       const r = captureIfDead(game.board, game.meta, p);
       game.board = r.board; game.meta = r.meta;
       if (r.removed.length) { game.autoNote += "守りが切れて取られた。" + handleEvents(r.events, C); fxText(p, "守りが切れた", "cpu"); }

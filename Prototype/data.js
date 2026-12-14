@@ -32,7 +32,7 @@ const CARDS = {
   tate: { owner: "mason", name: "盾石", short: "1つ置く。次の自分の手番の終わりまで、周りの自分の石も守る", shape: "normal", rar: 3, effect: "tate",
     desc: "1つ置く。次の自分の手番の終わりまで、この石と上下左右の自分の石は取られない。期限が切れた瞬間に呼吸点がなければ取られる" },
   yoroi: { owner: "mason", name: "鎧石", short: "1つ置く。1回目に取られるときは残る", shape: "normal", rar: 2, effect: "yoroi",
-    desc: "1つ置く。1回目に取られるときは、鎧だけ外れて盤に残る" },
+    desc: "1つ置く。1回目に取られるときは、鎧だけ外れて盤に残る。外れたあと、次の自分の手番の終わりに呼吸点がなければ取られる" },
   konjo: { owner: "mason", name: "根性石", short: "1つ置く。次の自分の手番の終わりまで取られない", shape: "normal", rar: 2, effect: "konjo",
     desc: "1つ置く。次の自分の手番の終わりまで取られない。期限が切れた瞬間に呼吸点がなければ取られる" },
   nobi: { owner: "mason", name: "伸び石", short: "1つ置く。選んだ方向に毎手伸びる（4回）", shape: "normal", rar: 2, ch: 1, effect: "nobi",

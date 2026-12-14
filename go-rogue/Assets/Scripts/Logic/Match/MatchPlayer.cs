@@ -652,6 +652,17 @@ namespace GoRogue.Game
                         note += "鎧が外れた！";
                         FxText(e.P, "鎧が外れた", "you");
                         FxRing(e.P, "you");
+                        {
+                            // 2026-12-14：鎧が外れた石は、次の自分の手番の終わりに呼吸点がなければ取られる（囲まれたまま残り続けないように）
+                            var ar = Meta.Get(e.P);
+                            if (ar != null)
+                            {
+                                ar = ar.Clone();
+                                ar.ArmorBroken = true;
+                                Meta.Set(e.P, ar);
+                            }
+                        }
+
                         break;
                     case BoardEventType.Doll:
                         note += "身代わり人形が身代わりになった！";
@@ -1013,7 +1024,16 @@ namespace GoRogue.Game
                     continue;
                 }
 
-                if (((rec.KonjoUntil != 0 && rec.KonjoUntil == t) || (rec.ShieldUntil != 0 && rec.ShieldUntil == t)) && Board[p] == Colors.P)
+                // 鎧が外れた石も、ここで呼吸点がなければ取られる（2026-12-14）
+                bool broken = rec.ArmorBroken;
+                if (broken)
+                {
+                    var cleared = rec.Clone();
+                    cleared.ArmorBroken = false;
+                    Meta.Set(p, cleared);
+                }
+
+                if (((rec.KonjoUntil != 0 && rec.KonjoUntil == t) || (rec.ShieldUntil != 0 && rec.ShieldUntil == t) || broken) && Board[p] == Colors.P)
                 {
                     var r = Capture.CaptureIfDead(Board, Meta, p);
                     Board = r.Board;

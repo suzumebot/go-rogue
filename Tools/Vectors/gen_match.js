@@ -17,7 +17,7 @@ const GEN = (() => {
 
   const recOut = r => {
     const o = {};
-    for (const f of ["perm", "kusabi", "armor", "konjo", "shield", "doll", "seed", "bomb", "kekkai", "dodai", "fake"]) if (r[f]) o[f] = true;
+    for (const f of ["perm", "kusabi", "armor", "konjo", "shield", "doll", "seed", "bomb", "kekkai", "dodai", "fake", "armorBroken"]) if (r[f]) o[f] = true;
     if (r.trap) o.trap = r.trap;
     if (r.label) o.label = r.label;
     if (r.seq) o.seq = r.seq;
