@@ -137,8 +137,91 @@ namespace GoRogue.Game
         }
 
         /// <summary>CPU の1手（罠で飛ぶ・足止め・乗っ取り・投了・効果つきの石・パス・封じ）</summary>
+        // ---------------------------------------------------------------- テスト用：CPU の手を代わりに打つ
+        // 2026-12-14 に作者の判断で足した（演出やルールを、狙った場面ですぐ確かめるため）。試作にはない。公開のときにまとめて隠す。
+        // CPU が手を決めるところだけを差し替え、決めた手を盤に置いて効果を出すところは、ふつうの対局と同じ処理を通す。
+
+        /// <summary>テスト用：次の CpuTurn で、CPU が決める代わりに使う手（null なら CPU が自分で決める）</summary>
+        public CpuDecision ManualCpu;
+
+        /// <summary>テスト用：今の CPU の手番に置く石（足止めされていれば普通の石）</summary>
+        public CpuSlot ManualSlot()
+        {
+            var slot = SlotAt(Slot);
+            return NerfNext && slot.S != Shapes.Normal ? NormalSlot : slot;
+        }
+
+        /// <summary>テスト用：今の CPU の石を点 q（向き oi）に置いたらどうなるか。置けなければ Bad に理由が入る</summary>
+        public MovePreview ManualPreview(int q, int oi)
+        {
+            if (q < 0)
+            {
+                return null;
+            }
+
+            var slot = ManualSlot();
+            var all = Shapes.Orients(slot.S).All;
+            var pts = Shapes.PointsFor(N, slot.S, ((oi % all.Count) + all.Count) % all.Count, q / N, q % N);
+            if (pts == null)
+            {
+                return MovePreview.Fail("盤からはみ出す");
+            }
+
+            var occ = pts.Where(x => Board[x] != Colors.Empty).ToArray();
+            if (occ.Length > 0)
+            {
+                return MovePreview.Fail("石が重なる", pts, occ);
+            }
+
+            var ban = CpuBan();
+            if (pts.Any(ban.Contains))
+            {
+                return MovePreview.Fail("CPUが置けない点", pts);
+            }
+
+            // ③の大技は、予告した範囲の中にしか置けない（ふつうの CPU と同じ。対称石は最初の石だけ）
+            bool big = Slot == 2 && !(NerfNext && SlotAt(Slot).S != Shapes.Normal) && Range3 != null;
+            if (big && (slot.S == "taisho" ? !CpuCore.InRange(N, Range3, pts[0]) : !pts.All(x => CpuCore.InRange(N, Range3, x))))
+            {
+                return MovePreview.Fail("③は範囲の中に置く", pts);
+            }
+
+            var res = Capture.PlaceStones(Board, Colors.C, pts, Meta);
+            if (pts.All(x => res.Lost.Contains(x)))
+            {
+                return MovePreview.Fail("置いてもすぐ取られるので打てない（自殺手）", pts);
+            }
+
+            if (History.Contains(res.Board.Key()))
+            {
+                return MovePreview.Fail("同じ盤面に戻るので打てない（コウ）", pts);
+            }
+
+            return new MovePreview { Pts = pts, Placed = pts, Res = res, Cols = pts.Select(_ => Colors.C).ToArray() };
+        }
+
+        /// <summary>テスト用：CPU の石を点 q（向き oi）に置く手。置けなければ null</summary>
+        public CpuDecision ManualPlace(int q, int oi)
+        {
+            var pv = ManualPreview(q, oi);
+            if (pv == null || pv.Bad != null)
+            {
+                return null;
+            }
+
+            return new CpuDecision { Type = "place", Key = ManualSlot().S, Pts = pv.Pts, Res = pv.Res, Range = Slot == 2 ? Range3 : null };
+        }
+
+        /// <summary>テスト用：CPU のパス（終局の判定に数える）</summary>
+        public static CpuDecision ManualPass()
+        {
+            return new CpuDecision { Type = "pass", Counted = true, Why = "テスト用：CPUの手をパスにした" };
+        }
+
         public void CpuTurn()
         {
+            var manual = ManualCpu; // テスト用：代わりに打つ手（罠で手番が飛ぶときは使わない）
+            ManualCpu = null;
             if (Over)
             {
                 return;
@@ -178,7 +261,7 @@ namespace GoRogue.Game
             }
 
             var view = new CpuView { Board = Board, History = History, LastPts = LastPts, Meta = Meta, Range3 = Range3, Komi = Komi, PlayerPassedCounted = PlayerPassedCounted };
-            var d = CpuCore.Decide(view, slot, slotI, diff.Noise, Rng, opts);
+            var d = manual ?? CpuCore.Decide(view, slot, slotI, diff.Noise, Rng, opts);
             if (nerfed && d.Type == "pass" && !d.Counted)
             {
                 d.Why = "足止めされて打てる場所がない";

@@ -18,6 +18,28 @@ namespace GoRogue.Game
         private int _n;
         private float _spacing;
         private RectTransform _rect;
+
+        /// <summary>まだ見せない石（増えた石は、ひと呼吸おいてから見せる。試作の FX.hide）</summary>
+        public readonly HashSet<int> Hidden = new HashSet<int>();
+
+        /// <summary>演出（石の上の文字・波紋・光の線）を置く層。石や印より上</summary>
+        public RectTransform FxLayer { get; private set; }
+
+        /// <summary>裏返っている途中で、まだ元の色で見せる石（オセロなど。裏返りの半分で今の色に変える）</summary>
+        public readonly HashSet<int> FlipOld = new HashSet<int>();
+
+        public float Spacing => _spacing;
+
+        /// <summary>石の色の絵を、色 v（P は黒、それ以外は白）にする</summary>
+        public void SetStoneColor(int p, int v)
+        {
+            _stones[p].sprite = v == Colors.P ? UiKit.StoneBlack : UiKit.StoneWhite;
+        }
+
+        public RectTransform StoneRect(int p)
+        {
+            return _stones[p].rectTransform;
+        }
         private Image[] _stones;
         private TextMeshProUGUI[] _labels;
         private TextMeshProUGUI[] _marks;
@@ -212,6 +234,8 @@ namespace GoRogue.Game
             view._arrowHead.rectTransform.sizeDelta = new Vector2(view._spacing * 0.5f, view._spacing * 0.5f);
             view._arrowHead.gameObject.SetActive(false);
 
+            view.FxLayer = UiKit.CreateRect("Fx", wood.transform);
+            UiKit.Stretch(view.FxLayer);
             return view;
         }
 
@@ -309,10 +333,12 @@ namespace GoRogue.Game
             {
                 int v = b[p];
                 var stone = _stones[p];
-                stone.gameObject.SetActive(v != Colors.Empty);
+                stone.gameObject.SetActive(v != Colors.Empty && !Hidden.Contains(p));
                 if (v != Colors.Empty)
                 {
-                    stone.sprite = v == Colors.P ? UiKit.StoneBlack : UiKit.StoneWhite;
+                    // 裏返っている途中の石は、半分までは元の色（今と反対の色）で見せる
+                    bool black = (v == Colors.P) != FlipOld.Contains(p);
+                    stone.sprite = black ? UiKit.StoneBlack : UiKit.StoneWhite;
                     var rec = m.Meta.Get(p);
                     string label = "";
                     if (rec != null)

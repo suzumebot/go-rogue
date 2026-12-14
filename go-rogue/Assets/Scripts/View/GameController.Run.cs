@@ -224,7 +224,7 @@ namespace GoRogue.Game
                 return;
             }
 
-            float y = BeginOverlay("メニュー", 900f, true);
+            float y = BeginOverlay("メニュー", 1000f, true);
             y -= 10f;
             OverlayButton(0f, y, 600f, 80f, "遊び方", () => OpenHowTo(OpenMenu));
             y -= 92f;
@@ -239,6 +239,8 @@ namespace GoRogue.Game
             OverlayButton(0f, y, 600f, 80f, "テスト用：石を手札に足す", OpenDebugAdd);
             y -= 92f;
             OverlayButton(0f, y, 600f, 80f, "テスト用：この局を勝ちにする（Shift＋W）", () => { CloseOverlay(); _m.FinishBattle(false, true, false); AfterStep(); });
+            y -= 92f;
+            OverlayButton(0f, y, 600f, 80f, $"テスト用：CPUの手を自分で打つ（今：{(_cpuManual ? "する" : "しない")}）", ToggleCpuManual, false, _cpuManual);
         }
 
         /// <summary>テスト用：好きな石を、この対局の手札にだけ足す（デッキには入らない）</summary>

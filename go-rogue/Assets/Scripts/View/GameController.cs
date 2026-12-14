@@ -249,7 +249,7 @@ namespace GoRogue.Game
             const float w = 200f, gap = 12f;
             float x0 = -(w + gap) * 2f;
             var size = new Vector2(w, ButtonsHeight - 14f);
-            _rotateButton = UiKit.CreateButton("Rotate", _buttonsBox, "回転 <size=60%>R</size>", 34f, () => { if (Ready) { _m.Rotate(); Refresh(); } }, "se_button");
+            _rotateButton = UiKit.CreateButton("Rotate", _buttonsBox, "回転 <size=60%>R</size>", 34f, () => { if (_manualWaiting && !OverlayOpen) { ManualRotate(); } else if (Ready) { _m.Rotate(); Refresh(); } }, "se_button");
             _flipButton = UiKit.CreateButton("Flip", _buttonsBox, "反転 <size=60%>F</size>", 34f, () => { if (Ready) { _m.Flip(); Refresh(); } }, "se_button");
             _gaugeButton = UiKit.CreateButton("Gauge", _buttonsBox, "", 30f, OnGauge, "se_button");
             _passButton = UiKit.CreateButton("Pass", _buttonsBox, "パス <size=60%>P</size>", 34f, OnPass, "se_button");
@@ -295,6 +295,9 @@ namespace GoRogue.Game
             _callout.gameObject.SetActive(false);
             _m = m;
             _summary = null;
+            _fxDelay = 0f;
+            _kusabiShown = false;
+            _manualWaiting = false;
             if (_board != null)
             {
                 Destroy(_board.gameObject);
@@ -373,6 +376,12 @@ namespace GoRogue.Game
                 return;
             }
 
+            if (_manualWaiting)
+            {
+                ManualPress(p, mouse); // テスト用：CPU の石を置く
+                return;
+            }
+
             string pd = _m.PointDesc(p);
             if (!Ready)
             {
@@ -429,6 +438,12 @@ namespace GoRogue.Game
                 return;
             }
 
+            if (_manualWaiting && !OverlayOpen)
+            {
+                ManualPress(_touchPending >= 0 ? _touchPending : _hover, true); // テスト用：CPU の石を置く
+                return;
+            }
+
             if (!Ready)
             {
                 return;
@@ -473,6 +488,12 @@ namespace GoRogue.Game
 
         private void OnPass()
         {
+            if (_manualWaiting && !OverlayOpen)
+            {
+                ManualPass(); // テスト用：CPU のパス
+                return;
+            }
+
             if (!Ready)
             {
                 return;
@@ -525,7 +546,7 @@ namespace GoRogue.Game
                     OpenKeep();
                     break;
                 case NextStep.Over:
-                    OpenResult();
+                    StartCoroutine(OpenResultLater()); // 楔石が消えるのを見せてから結果を出す
                     break;
             }
         }
@@ -536,7 +557,23 @@ namespace GoRogue.Game
             Refresh();
             while (_m != null && _m.Next == NextStep.Cpu && !_m.Over)
             {
-                yield return new WaitForSeconds(CpuDelay);
+                // 増えた石を見せている間は、その分だけ余分に待つ（試作の fxDelay）
+                float wait = CpuDelay + _fxDelay;
+                _fxDelay = 0f;
+                yield return new WaitForSeconds(wait);
+                // テスト用：CPU の手を代わりに打つモードなら、手を選ぶまで待つ（罠で手番が飛ぶときは待たない）
+                if (_cpuManual && _m != null && !_m.Over && _m.SkipCpu <= 0)
+                {
+                    yield return WaitManualCpu();
+                    if (_m == null || _m.Over)
+                    {
+                        // 待っている間にあきらめた・勝ちにしたなど（終局の処理はそちらで済んでいる）
+                        _cpuRunning = false;
+                        Refresh();
+                        yield break;
+                    }
+                }
+
                 _m.CpuTurn();
                 ShowFx();
                 Refresh();
@@ -567,6 +604,10 @@ namespace GoRogue.Game
             {
                 m.Cursor = p;
                 pv = m.Preview(p);
+            }
+            else if (_manualWaiting && !OverlayOpen && p >= 0)
+            {
+                pv = m.ManualPreview(p, _manualOi); // テスト用：CPU の石の置く前の予告
             }
 
             _board.Render(m, pv);
@@ -633,12 +674,12 @@ namespace GoRogue.Game
             // 貯めるものの目盛りは手札の上の行に出し（試作と同じ）、ボタンは名前とキーだけにする
             _resText.text = m.ResLine(); // 目盛りの文字はロジック側（MatchText）で作る
             _gaugeButton.GetComponentInChildren<TextMeshProUGUI>().text = $"{gauge} <size=60%>Q</size>";
-            _rotateButton.interactable = ready && m.Sel >= 0;
+            _rotateButton.interactable = (ready && m.Sel >= 0) || _manualWaiting;
             _flipButton.interactable = ready && m.Sel >= 0;
             _gaugeButton.interactable = ready && m.Rendan == null && (m.Reserve > 0 || m.Single);
-            _passButton.interactable = ready && m.Rendan == null;
+            _passButton.interactable = (ready && m.Rendan == null) || _manualWaiting;
             _placeButton.GetComponentInChildren<TextMeshProUGUI>().text = m.Over ? "次へ <size=60%>Enter</size>" : kumotsu ? "使う <size=60%>Enter</size>" : "置く <size=60%>Enter</size>";
-            _placeButton.interactable = (ready && (kumotsu || (point >= 0 && (m.Sel >= 0 || m.Rendan != null)))) || (m.Over && _summary != null);
+            _placeButton.interactable = (ready && (kumotsu || (point >= 0 && (m.Sel >= 0 || m.Rendan != null)))) || (m.Over && _summary != null) || (_manualWaiting && point >= 0);
             RefreshHeader();
 
             // メッセージ: 上段は選んだ札や押した点の説明、下段は置く候補の結果か、起きたこと
@@ -654,6 +695,11 @@ namespace GoRogue.Game
                 info = "<color=#B4472C>" + info + "</color>";
             }
 
+            if (_manualWaiting)
+            {
+                desc = ManualGuide(); // テスト用：CPU の手を待っている
+            }
+
             _descText.text = desc;
             _statusText.text = info != "" ? info : m.Msg;
         }
@@ -667,19 +713,6 @@ namespace GoRogue.Game
 
             _descNote = _m.CpuSlotDesc(i);
             Refresh();
-        }
-
-        private void ShowFx()
-        {
-            foreach (var e in _m.Fx)
-            {
-                if (e.Type == "callout")
-                {
-                    ShowCallout(e.Text, e.Sub, e.Kind);
-                }
-            }
-
-            _m.Fx.Clear();
         }
 
         private void ShowCallout(string text, string sub, string kind)
@@ -699,10 +732,12 @@ namespace GoRogue.Game
             _callout.gameObject.SetActive(true);
             _callout.transform.SetAsLastSibling();
             float t = 0f;
-            while (t < 1.3f)
+            // 2026-12-14 作者の指摘で、試作（1.3秒）より長く見せる
+            const float dur = 2.2f;
+            while (t < dur)
             {
                 t += Time.deltaTime;
-                float a = t < 0.15f ? t / 0.15f : t > 1.0f ? (1.3f - t) / 0.3f : 1f;
+                float a = t < 0.15f ? t / 0.15f : t > dur - 0.4f ? (dur - t) / 0.4f : 1f;
                 _callout.alpha = Mathf.Clamp01(a);
                 float s = t < 0.2f ? Mathf.Lerp(0.7f, 1f, t / 0.2f) : 1f;
                 _callout.transform.localScale = new Vector3(s, s, 1f);
@@ -734,6 +769,27 @@ namespace GoRogue.Game
             if (_m != null && _m.Over && !OverlayOpen && _summary != null && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)))
             {
                 GoNext();
+                return;
+            }
+
+            // テスト用：CPU の手を待っている間は、R（回転）・P（パス）・Enter（置く）だけ
+            if (_manualWaiting && !OverlayOpen)
+            {
+                if (Input.GetKeyDown(KeyCode.R))
+                {
+                    ManualRotate();
+                }
+
+                if (Input.GetKeyDown(KeyCode.P))
+                {
+                    ManualPass();
+                }
+
+                if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+                {
+                    OnPlaceButton();
+                }
+
                 return;
             }
 
