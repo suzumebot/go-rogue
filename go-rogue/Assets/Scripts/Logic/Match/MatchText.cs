@@ -278,6 +278,23 @@ namespace GoRogue.Game
         }
 
         /// <summary>メッセージ欄の上段の、ふだんの文</summary>
+        /// <summary>
+        /// 貯めるものの目盛り（試作の手札の上の行の .rsv）: 名前の略と、貯まった分は●、普通の石を1回打って半分貯まったら◐、空は○。
+        /// 2026-12-14 に画面のコードからここへ移した（作者の判断で、試作との照合で確かめるため）。
+        /// </summary>
+        public string ResLine()
+        {
+            string name = Chara == "acro" ? "持替" : Chara == "tact" ? "策" : "予備";
+            string dots = new string('●', Reserve);
+            if (Reserve < ReserveMax)
+            {
+                dots += ReserveStepCount > 0 ? "◐" : "○";
+                dots += new string('○', Math.Max(0, ReserveMax - Reserve - 1));
+            }
+
+            return name + " " + dots;
+        }
+
         public string DescLine()
         {
             if (Sel >= 0 && Sel < Hand.Count)

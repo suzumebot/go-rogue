@@ -78,12 +78,20 @@ const GEN = (() => {
           [...el.querySelectorAll(":scope > small")].map(x => x.textContent).join(""),
         ]),
         info: document.querySelector("#g-msg .mstat").textContent,
+        // 貯めるものの目盛り（2026-12-14 に足した。作者の判断）: 名前の略と、<i> の印を ●（貯まった）・◐（半分）・○（空）に読み替える
+        res: (() => {
+          const el = document.querySelector("#g-hand .hinfo .rsv");
+          if (!el) return null;
+          const dots = [...el.querySelectorAll("i")].map(i => i.classList.contains("on") ? "●" : i.classList.contains("on1") ? "◐" : "○").join("");
+          return el.textContent.trim() + " " + dots;
+        })(),
       };
     };
     const r0 = T(read);
     if (r0) {
       r0.notes.forEach((t, i) => out.push(["note", i, t]));
       r0.cards.forEach(([sub, block], i) => out.push(["sub", i, sub, block]));
+      out.push(["res", 0, r0.res]);
     }
     // 置く前の予告：今のカーソルと、盤の6か所（手数でずらす）
     if (!game.busy && !game.over && ((game.sel >= 0 && game.hand[game.sel]) || game.rendan)) {

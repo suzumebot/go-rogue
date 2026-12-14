@@ -526,6 +526,8 @@ static class MatchVectorTests
             t.Add(("sub:" + i, new[] { Safe(() => m.CardSub(c, sel)), Safe(() => m.CardBlock(c)) }));
         }
 
+        t.Add(("res:0", new[] { Safe(m.ResLine) })); // 貯めるものの目盛り（2026-12-14 に足した。作者の判断）
+
         bool rendan = !string.IsNullOrEmpty(m.Rendan);
         if (!m.Busy && !m.Over && ((m.Sel >= 0 && m.Sel < m.Hand.Count) || rendan))
         {

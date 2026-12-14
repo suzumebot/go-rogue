@@ -630,17 +630,8 @@ namespace GoRogue.Game
             int point = _touchPending >= 0 ? _touchPending : _hover;
             bool kumotsu = SelectedAction == "kumotsu" && m.Rendan == null;
             string gauge = m.Chara == "acro" ? "持ち替え" : m.Chara == "tact" ? "策" : (m.Single ? "1つだけ中" : "1つだけ");
-            // 目盛り: 貯まった分は●、普通の石を1回打って半分貯まったら◐、空は○
-            string dots = new string('●', m.Reserve);
-            if (m.Reserve < Match.ReserveMax)
-            {
-                dots += m.ReserveStepCount > 0 ? "◐" : "○";
-                dots += new string('○', Mathf.Max(0, Match.ReserveMax - m.Reserve - 1));
-            }
-
             // 貯めるものの目盛りは手札の上の行に出し（試作と同じ）、ボタンは名前とキーだけにする
-            string resShort = m.Chara == "acro" ? "持替" : m.Chara == "tact" ? "策" : "予備";
-            _resText.text = $"{resShort} {dots}";
+            _resText.text = m.ResLine(); // 目盛りの文字はロジック側（MatchText）で作る
             _gaugeButton.GetComponentInChildren<TextMeshProUGUI>().text = $"{gauge} <size=60%>Q</size>";
             _rotateButton.interactable = ready && m.Sel >= 0;
             _flipButton.interactable = ready && m.Sel >= 0;
