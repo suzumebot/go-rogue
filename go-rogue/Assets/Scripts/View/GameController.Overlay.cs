@@ -79,7 +79,11 @@ namespace GoRogue.Game
             _overlayRoot.SetAsLastSibling();
             var t = Theme.Text(_panel, "Title", title, 42f, Theme.Ink);
             t.fontStyle = FontStyles.Bold;
-            UiKit.Place(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -50f), new Vector2(900f, 70f));
+            // 「閉じる」があるときは、見出しをその左までにする。長い見出しは文字を小さくして1行に収める（2026-12-15 作者の指摘）
+            UiKit.Place(t.rectTransform, new Vector2(0.5f, 1f), closable ? new Vector2(-80f, -50f) : new Vector2(0f, -50f), new Vector2(closable ? 740f : 900f, 70f));
+            t.enableAutoSizing = true;
+            t.fontSizeMin = 26f;
+            t.fontSizeMax = 42f;
             if (closable)
             {
                 var close = UiKit.CreateButton("Close", _panel, "閉じる", 26f, DismissOverlay, "se_button");
@@ -94,8 +98,21 @@ namespace GoRogue.Game
         private float OverlayText(float y, string text, float size = 28f, float height = 60f)
         {
             var t = Theme.Text(_panel, "Text", text, size, Theme.Sub);
+            // 文が長くて折り返すときは、その分だけ高くする（下のボタンに文字が入り込まないように。2026-12-15 作者の指摘）
+            height = Mathf.Max(height, t.GetPreferredValues(text, 880f, 0f).y + 8f);
             UiKit.Place(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, y - height / 2f), new Vector2(880f, height));
             return y - height;
+        }
+
+        /// <summary>中身の一番下（y）が窓に収まるように、窓を下へ伸ばす（上の端の位置は変えない）。</summary>
+        private void FitOverlay(float y, float margin = 40f)
+        {
+            var size = _panel.sizeDelta;
+            float need = -y + margin;
+            if (need > size.y)
+            {
+                _panel.sizeDelta = new Vector2(size.x, need); // 中身は窓の上の端に付いているので、一緒に動く
+            }
         }
 
         private Button OverlayButton(float x, float y, float w, float h, string label, UnityAction onClick, bool primary = false, bool selected = false)
@@ -201,6 +218,8 @@ namespace GoRogue.Game
                 var victim = others[i];
                 OverlayStoneButton(-300f + (i % 3) * 300f, y - (i / 3) * 100f, 280f, 84f, victim, () => { CloseOverlay(); _m.UseKumotsu(victim); AfterStep(); });
             }
+
+            FitOverlay(y - ((others.Count + 2) / 3) * 100f);
         }
 
         private void OpenKeep()
@@ -216,6 +235,7 @@ namespace GoRogue.Game
 
             y -= ((hand.Count + 2) / 3) * 100f + 10f;
             OverlayButton(0f, y, 420f, 84f, _m.Kept.Count > 0 ? "これ以上持ち越さない" : "持ち越さない", () => { CloseOverlay(); _m.ChooseKeep(null); AfterStep(); });
+            FitOverlay(y - 84f);
         }
     }
 }

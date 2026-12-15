@@ -164,13 +164,13 @@ namespace GoRogue.Game
             {
                 Label(-380f, y, $"{f + 1}階");
                 var opts = ch.Floors[f];
-                float w = opts.Count == 1 ? 560f : 270f;
+                float w = opts.Count == 1 ? 560f : 270f; // 2つのときは、1つのときと左右の端をそろえる（間は20）
                 for (int i = 0; i < opts.Count; i++)
                 {
                     string t = opts[i];
                     bool now = f == _run.Floor;
                     bool done = f < _run.Floor && _run.NodeDone.TryGetValue(f, out var d) && d == t;
-                    var b = OverlayButton(opts.Count == 1 ? 60f : -75f + i * 290f, y, w, 90f, (done ? "✓ " : "") + GameData.NodeNames[t], () => EnterNode(t), now);
+                    var b = OverlayButton(opts.Count == 1 ? 60f : -85f + i * 290f, y, w, 90f, (done ? "✓ " : "") + GameData.NodeNames[t], () => EnterNode(t), now);
                     b.interactable = now;
                 }
 
@@ -180,6 +180,7 @@ namespace GoRogue.Game
             y = OverlayText(y - 10f, $"この章のボス：{boss.Name}　{boss.TraitDesc ?? ""}\n{boss.Hint}", 22f, 90f);
             OverlayButton(-200f, y - 10f, 340f, 70f, $"デッキを見る（{_run.Deck.Count}枚）", () => OpenDeckTabs(0, OpenMap));
             OverlayButton(200f, y - 10f, 340f, 70f, "最初からやり直す", () => ConfirmRestart(OpenMap)); // 閉じたらマップに戻る
+            FitOverlay(y - 80f); // ボスの説明が長いと窓を伸ばす（2026-12-15 作者の指摘）
         }
 
         private void Label(float x, float y, string text)

@@ -85,7 +85,7 @@ namespace GoRogue.Game
 
             if (rec.Grow != null && rec.Grow.Left > 0)
             {
-                parts.Add($"{(rec.Grow.Type == "nobi" ? "伸び石" : "蔓石")}：あと{rec.Grow.Left}回伸びる");
+                parts.Add($"{(rec.Grow.Type == "nobi" ? "伸び石" : "蔓石")}：あと{rec.Grow.Left}手番、伸びようとする");
             }
 
             if (!string.IsNullOrEmpty(rec.Trap))

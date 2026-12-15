@@ -1802,7 +1802,7 @@ function metaDesc(rec) {
   if (rec.dodai) parts.push("土台石：普通の石を重ねて置くと、上下左右の空き点すべてに石が置かれる");
   if (rec.timer && rec.timer.type === "tanemaki") parts.push(`種まき石：あと${Math.max(0, rec.timer.placed + 2 - game.pTurn)}手で隣に石が生える`);
   if (rec.timer && rec.timer.type === "bunretsu") parts.push(`分裂石：3手ごとに隣に増える（あと${3 - rec.timer.times}回）`);
-  if (rec.grow && rec.grow.left > 0) parts.push(`${rec.grow.type === "nobi" ? "伸び石" : "蔓石"}：あと${rec.grow.left}回伸びる`);
+  if (rec.grow && rec.grow.left > 0) parts.push(`${rec.grow.type === "nobi" ? "伸び石" : "蔓石"}：あと${rec.grow.left}手番、伸びようとする`);
   if (rec.trap) parts.push(CARDS[{ wana: "wana", jirai: "jirai", noroi: "noroi", hofuku: "hofuku" }[rec.trap]].name + "：" + CARDS[rec.trap].desc.replace(/^1つ置く。/, ""));
   if (rec.kekkai) parts.push("聖域石：上下左右の空き点にCPUは置けない");
   if (rec.fake) parts.push("偽の石：CPUの石がつながると、すぐにその連（4つ以下）があなたの色に変わる");
