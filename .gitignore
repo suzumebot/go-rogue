@@ -58,3 +58,6 @@ __pycache__/
 
 # サムネイルとアイコンの画像（作ったものは Thumbnail/ に置く。作り方は Tools/Thumbnail/make_thumb.py。go-reel と同じく画像は git に入れない）
 /Thumbnail/
+
+# 画面のテスト用の、Prototype/index.html のコピー（試作を変えたらコピーし直す。Git には入れない）
+/囲碁ローグライト 試作.html
