@@ -269,6 +269,65 @@ test("鎧石：鎧が外れたあと、その手番のうちに呼吸点を作�
   T.ok(!T.meta("2,2").armorBroken, "取られるかの判定は1回だけ（印は消える）");
 });
 
+// ---- 先送り石・掃除石（2026-12-15 にルールを変えたときに、作者の判断で足した） ----
+// 手札の終わりまで打つ：手札の先頭から順に、空いている1列目に1つずつ置く
+const KEEP_CARDS = ["sakiokuri", "sakiokuri", "normal", "niko", "sanren"];
+function setupKeep(hand) {
+  T.setup({ hand, extra: { actionsLeft: 3 } });
+  game.draw = Array.from({ length: 6 }, (_, i) => ({ id: 8000 + i, key: "normal" })); game.discard = []; game.exile = [];
+  ["0,0", "0,4", "0,8"].forEach(p => T.play(p));
+}
+const keepModal = () => { const m = $("#modal"); return m.hidden ? "" : m.textContent; };
+const keepPick = id => $(`#modal [data-id="${id}"]`).click();
+test("先送り石：2つ使うと、手札の終わりに2枚まで1つずつ選んで持ち越せる", () => {
+  setupKeep(KEEP_CARDS);
+  T.eq(game.keepN, 2, "2つ使うと、持ち越せる枚数は2");
+  T.ok(keepModal().includes("あと2枚"), "手札の終わりに選ぶ窓が出る（あと2枚）");
+  keepPick(9003); // 二子石
+  T.ok(keepModal().includes("あと1枚"), "1つ選ぶと、もう1つ選べる（あと1枚）");
+  T.ok(!$('#modal [data-id="9003"]'), "選んだ石は、次の窓には出ない");
+  keepPick(9004); // 三連石
+  T.eq(keepModal(), "", "2つ選ぶと窓が閉じる");
+  T.eq(game.hand.length, 7, "5枚引いて、2枚を加える");
+  T.eq(game.hand.slice(5).map(h => h.id).join(","), "9003,9004", "持ち越した石は、選んだ順に最後に入る");
+  T.eq(game.keepN, 0, "持ち越せる枚数は0に戻る");
+});
+test("先送り石：2つ使っても、1つ選んで「これ以上持ち越さない」を押せば1枚だけ持ち越す", () => {
+  setupKeep(KEEP_CARDS);
+  keepPick(9003);
+  [...$("#modal").querySelectorAll(".mbtns button")].find(b => b.textContent === "これ以上持ち越さない").click();
+  T.eq(game.hand.length, 6, "5枚引いて、1枚を加える");
+  T.eq(game.hand[5].id, 9003, "選んだ石だけ持ち越す");
+  T.ok(game.discard.some(h => h.id === 9004), "選ばなかった石は捨て札へ");
+});
+test("先送り石：1つだけ使ったときは、1つ選ぶと窓が閉じる（前と同じ）", () => {
+  setupKeep(["sakiokuri", "normal", "normal", "niko", "sanren"]);
+  T.ok(keepModal().includes("あと1枚"), "選ぶ窓が出る（あと1枚）");
+  keepPick(9003);
+  T.eq(keepModal(), "", "1つ選ぶと窓が閉じる");
+  T.eq(game.hand.length, 6, "5枚引いて、1枚を加える");
+});
+function setupSouji(draw, discard) {
+  T.setup({ hand: ["souji", "normal"] });
+  game.draw = draw.map((key, i) => ({ id: 8000 + i, key })); game.discard = discard.map((key, i) => ({ id: 8100 + i, key })); game.exile = [];
+  return T.play("2,2");
+}
+test("掃除石：山に普通の石があれば、山から除外する", () => {
+  const msg = setupSouji(["niko", "normal"], ["normal"]);
+  T.eq(game.exile.map(c => c.id).join(","), "8001", "山の普通の石が除外される");
+  T.ok(msg.includes("普通の石を1枚除外した。") && !msg.includes("手札の"), "文：普通の石を1枚除外した");
+});
+test("掃除石：山になければ、捨て札から除外する", () => {
+  setupSouji(["niko"], ["niko", "normal"]);
+  T.eq(game.exile.map(c => c.id).join(","), "8101", "捨て札の普通の石が除外される");
+  T.ok(game.hand.some(h => h.id === 9001), "手札の普通の石は残る");
+});
+test("掃除石：山にも捨て札にもなければ、手札から除外する", () => {
+  const msg = setupSouji(["niko"], ["niko"]);
+  T.eq(game.exile.map(c => c.id).join(","), "9001", "手札の普通の石が除外される");
+  T.ok(msg.includes("手札の普通の石を1枚除外した。"), "文：手札の普通の石を1枚除外した");
+});
+
 // ---- 取った手は自殺手にならない（杭などで連の一部が残っても） ----
 test("連の端の杭の隣を埋めて取る：置いた石に呼吸点がなくても打てる", () => {
   // (1,4)杭-(2,4) の連。最後の呼吸点 (0,4) の隣は、別の白 (0,3) と杭だけ
