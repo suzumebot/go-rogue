@@ -205,8 +205,9 @@ namespace GoRogue.Game
 
         private void OpenKeep()
         {
-            var hand = _m.Hand.ToList();
-            float y = BeginOverlay("先送り石：次の手札に持ち越す石を選ぶ", 300f + 100f * ((hand.Count + 2) / 3), false);
+            // 使った先送り石の数まで、1つずつ選ぶ（試作の askKeep と同じ）
+            var hand = _m.KeepChoices();
+            float y = BeginOverlay($"先送り石：次の手札に持ち越す石を選ぶ（あと{_m.KeepN}枚）", 300f + 100f * ((hand.Count + 2) / 3), false);
             for (int i = 0; i < hand.Count; i++)
             {
                 var c = hand[i];
@@ -214,7 +215,7 @@ namespace GoRogue.Game
             }
 
             y -= ((hand.Count + 2) / 3) * 100f + 10f;
-            OverlayButton(0f, y, 360f, 84f, "持ち越さない", () => { CloseOverlay(); _m.ChooseKeep(null); AfterStep(); });
+            OverlayButton(0f, y, 420f, 84f, _m.Kept.Count > 0 ? "これ以上持ち越さない" : "持ち越さない", () => { CloseOverlay(); _m.ChooseKeep(null); AfterStep(); });
         }
     }
 }

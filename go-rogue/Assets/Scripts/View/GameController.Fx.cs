@@ -69,6 +69,12 @@ namespace GoRogue.Game
                         grows.Add(e);
                         _board.Hidden.Add(e.P);
                         break;
+                    case "reshuffle":
+                        _handReshuffle = true; // 札の動きは、手札を描くときに見せる（GameController.Hand.cs）
+                        break;
+                    case "overflow":
+                        _handOverflow.Add(e.Card);
+                        break;
                 }
             }
 

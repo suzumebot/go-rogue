@@ -232,7 +232,8 @@ static class MatchVectorTests
         m.SeqN = I("seqN");
         m.Rendan = S("rendan") == "" ? null : S("rendan");
         m.FujiExtra = B("fujiExtra");
-        m.KeepOne = B("keepOne");
+        m.KeepN = I("keepN");
+        m.Kept = b.GetProperty("kept").EnumerateArray().Select(x => m.Hand.First(c => c.Id == x.GetInt32())).ToList();
         m.HayauchiCont = B("hayauchiCont");
         m.ExtraTurn = B("extraTurn");
         m.HandPending = B("handPending");
@@ -417,7 +418,8 @@ static class MatchVectorTests
             ("seqN", m.SeqN.ToString()),
             ("rendan", Str(m.Rendan ?? "")),
             ("fujiExtra", Bool(m.FujiExtra)),
-            ("keepOne", Bool(m.KeepOne)),
+            ("keepN", m.KeepN.ToString()),
+            ("kept", IntArr(m.Kept.Select(c => c.Id))),
             ("hayauchiCont", Bool(m.HayauchiCont)),
             ("extraTurn", Bool(m.ExtraTurn)),
             ("handPending", Bool(m.HandPending)),

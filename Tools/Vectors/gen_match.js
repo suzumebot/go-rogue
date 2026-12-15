@@ -40,7 +40,7 @@ const GEN = (() => {
     hand: game.hand.map(cardOut), draw: game.draw.map(cardOut), discard: game.discard.map(cardOut), exile: game.exile.map(cardOut),
     reserve: game.reserve, reserveStep: game.reserveStep, actionsLeft: game.actionsLeft, pTurn: game.pTurn, cTurn: game.cTurn,
     tsumi: game.tsumi, seqN: game.seqN, rendan: game.rendan || "",
-    fujiExtra: !!game.fujiExtra, keepOne: !!game.keepOne, hayauchiCont: !!game.hayauchiCont, extraTurn: !!game.extraTurn, handPending: !!game.handPending,
+    fujiExtra: !!game.fujiExtra, keepN: game.keepN || 0, kept: (game.kept || []).map(c => c.id), hayauchiCont: !!game.hayauchiCont, extraTurn: !!game.extraTurn, handPending: !!game.handPending,
     nerfNext: !!game.nerfNext, hijack: !!game.hijack, sealed: !!game.sealed, noRoom3: !!game.noRoom3, mimicKey: game.mimicKey || "",
     range3: rangeOut(game.range3), range3V: rangeOut(game.range3V), blocked3: !!game.blocked3,
     lastP: game.lastPts[1] || [], lastC: game.lastPts[2] || [],
@@ -167,7 +167,7 @@ const GEN = (() => {
     game.exile = [];
     Object.assign(game, {
       reserve: ri(4), reserveStep: ri(2), actionsLeft: 1 + ri(3), tsumi: ri(4), seqN: 20 + ri(5), rendan: false,
-      fujiExtra: false, keepOne: rnd() < 0.2, hayauchiCont: false, extraTurn: rnd() < 0.1, handPending: false,
+      fujiExtra: false, keepN: rnd() < 0.2 ? 1 + (rnd() < 0.3 ? 1 : 0) : 0, kept: [], hayauchiCont: false, extraTurn: rnd() < 0.1, handPending: false,
       nerfNext: rnd() < 0.2, hijack: rnd() < 0.1, sealed: rnd() < 0.1, noRoom3: rnd() < 0.1, phase2: !!cpu.phase2 && rnd() < 0.4,
       moveFrom: -1, sel: -1, oi: 0, single: false, cursor: -1, uses: {}, passCount: 0, playerPassedCounted: false, idle: ri(3), moves: ri(10),
       over: false, busy: false, msg: "", inkyoNote: "", fullNote: "", slot: ri(3), cpuLastKey: rnd() < 0.5 ? rp(SHAPE_KEYS) : null,

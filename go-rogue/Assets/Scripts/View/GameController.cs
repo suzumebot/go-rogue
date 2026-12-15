@@ -135,6 +135,7 @@ namespace GoRogue.Game
             BuildHand();
             BuildButtons();
             BuildMessage();
+            BuildFlyLayer(); // 札が飛ぶ層（盤と手札の上、窓の下）
             BuildOverlay();
 
             _callout = Theme.Text(_screen, "Callout", "", 96f, Theme.You);
@@ -663,8 +664,11 @@ namespace GoRogue.Game
                     var c = m.Hand[i];
                     string block = m.CardBlock(c);
                     _tiles[i].Set(c, m.ShapeOfCard(c), i == m.Sel, block == "" || block == "1つだけ可", i == m.Sel && m.Single, i == m.Sel ? m.Oi : 0, m.CardSub(c, i == m.Sel), block);
+                    _tiles[i].Veil(_arriving.Contains(c.Id));
                 }
             }
+
+            AnimateHand(); // 手札が変わったら、札が山・盤・捨て札・除外へ動くのを見せる
 
             // ボタン（使えない時は押せなくする）
             bool ready = Ready;

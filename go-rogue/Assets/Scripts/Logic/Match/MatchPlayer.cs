@@ -145,6 +145,8 @@ namespace GoRogue.Game
                 Discard.Add(card);
             }
 
+            AnimUseId = card.Id; // 試作の animUse（札が盤へ飛ぶ演出だけに使う）
+            AnimUsePts = pv.Placed ?? pv.Pts;
             ApplyPlace(Colors.P, pv.Placed ?? pv.Pts, pv.Res);
             note += HandleEvents(pv.Res.Events, Colors.P);
             if (!Single)
@@ -331,8 +333,8 @@ namespace GoRogue.Game
 
             if (def.Effect == "sakiokuri")
             {
-                KeepOne = true;
-                note += "先送り石：この手札の終わりに1枚を持ち越せる。";
+                KeepN++;
+                note += KeepN > 1 ? $"先送り石：この手札の終わりに{KeepN}枚まで持ち越せる。" : "先送り石：この手札の終わりに1枚を持ち越せる。";
             }
 
             if (pv.Extra.Count > 0)
@@ -1107,8 +1109,9 @@ namespace GoRogue.Game
                     return;
                 }
 
-                if (KeepOne && Hand.Count > 0)
+                if (KeepN > 0 && Hand.Count > 0)
                 {
+                    Kept = new List<Card>();
                     Busy = true;
                     Next = NextStep.ChooseKeep;
                     return;
@@ -1121,7 +1124,10 @@ namespace GoRogue.Game
             ToCpu();
         }
 
-        /// <summary>先送り石：次の手札に持ち越す石を選ぶ（null: 持ち越さない）</summary>
+        /// <summary>
+        /// 先送り石：次の手札に持ち越す石を1つ選ぶ（null: これ以上持ち越さない）。
+        /// 使った先送り石の数まで、1つずつ選べる。選べる数がなくなるか、残りの石がなくなったら手札を補充する（2026-12-15 作者の判断）
+        /// </summary>
         public void ChooseKeep(Card kept)
         {
             if (Next != NextStep.ChooseKeep)
@@ -1129,10 +1135,26 @@ namespace GoRogue.Game
                 return;
             }
 
-            EndHand(kept);
+            if (kept != null && Hand.Contains(kept) && !Kept.Contains(kept))
+            {
+                Kept.Add(kept);
+                KeepN--;
+                if (KeepN > 0 && Hand.Exists(h => !Kept.Contains(h)))
+                {
+                    return; // もう1つ選ぶ
+                }
+            }
+
+            EndHand(Kept);
         }
 
-        void EndHand(Card kept)
+        /// <summary>先送り石：まだ持ち越すと選んでいない手札（選ぶ窓に出す石）</summary>
+        public List<Card> KeepChoices()
+        {
+            return Hand.FindAll(h => !Kept.Contains(h));
+        }
+
+        void EndHand(List<Card> kept)
         {
             RefreshHand(kept);
             ToCpu();

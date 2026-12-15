@@ -1292,7 +1292,7 @@ function startBattle(cpuKey, nodeType) {
     cpuKey, cpu, nodeType, n, board, history: new Set([boardKey(board)]), lastPts: { 1: [], 2: [] }, komi: cpu.komi,
     draw: shuffle(run.deck.map(d => ({ ...d })), rng), discard: [], exile: [], hand: [], actionsLeft: 3,
     passCount: 0, playerPassedCounted: false, moves: 0, over: false, uses: {}, log: { start: Date.now(), hp_before: run.hp, sealed: 0, passes: 0, res_used: 0, used: {} }, sel: -1, oi: 0, single: false,
-    cursor: -1, msg: "", last: null, reserve: 1, reserveStep: 0, meta: new Map(), pTurn: 0, cTurn: 0, tsumi: 0, pending: [], noEntry: new Set(), seqN: 0, moveFrom: -1, rendan: false, keepOne: false, inkyoNote: "", banNext: new Set(), fujiExtra: false, handPending: false, extraTurn: false, nerfNext: false, skipCpu: 0, sealed: false, hijack: false, marks: null, busy: false, patIdx: 0, orderPos: 0, slot: 0, range3: null, blocked3: false,
+    cursor: -1, msg: "", last: null, reserve: 1, reserveStep: 0, meta: new Map(), pTurn: 0, cTurn: 0, tsumi: 0, pending: [], noEntry: new Set(), seqN: 0, moveFrom: -1, rendan: false, keepN: 0, kept: [], inkyoNote: "", banNext: new Set(), fujiExtra: false, handPending: false, extraTurn: false, nerfNext: false, skipCpu: 0, sealed: false, hijack: false, marks: null, busy: false, patIdx: 0, orderPos: 0, slot: 0, range3: null, blocked3: false,
   };
   drawHand();
   newPattern();
@@ -1304,7 +1304,7 @@ function startBattle(cpuKey, nodeType) {
 }
 function drawHand(kept) {
   refillTo(5);
-  if (kept) addToHand(kept);
+  for (const c of kept || []) addToHand(c); // 先送り石で持ち越した石（7枚を超える分は捨て札へ）
   game.actionsLeft = 3; game.sel = -1; game.single = false;
 }
 // 手札をn枚まで引く（手数は変えない）
@@ -1741,7 +1741,7 @@ function applyAcroEffect(card, pv) {
     const c = drawOne(); if (c) { if (addToHand(c)) note += `${def.name}：${cardName(c.key)}を1枚引いた。`; else { note += game.fullNote; game.fullNote = ""; } }
   }
   if (def.effect === "hayauchi") { game.hayauchiCont = true; note += "早打ち石：CPUの手番を挟まず、続けてもう1手打てる（この手は3手に数えない）。"; }
-  if (def.effect === "sakiokuri") { game.keepOne = true; note += "先送り石：この手札の終わりに1枚を持ち越せる。"; }
+  if (def.effect === "sakiokuri") { game.keepN = (game.keepN || 0) + 1; note += game.keepN > 1 ? `先送り石：この手札の終わりに${game.keepN}枚まで持ち越せる。` : "先送り石：この手札の終わりに1枚を持ち越せる。"; }
   if (pv.extra && pv.extra.length) note += "跳ね石：壁を飛び越えて、もう1つ置いた。";
   if (pv.conv && pv.conv.length) fxFlip(pv.conv);
   if (pv.conv && pv.conv.length) note += def.effect === "irekae" ? "相手の石と入れ替えた。" : `相手の石を${pv.conv.length}つ自分の色に変えた。`;
@@ -2152,20 +2152,25 @@ function afterPlayer() {
       game.handPending = true;
       return toCpu();
     }
-    if (game.keepOne && game.hand.length) {
-      game.busy = true; renderGame();
-      modal(`<h3>先送り石：次の手札に持ち越す石を1つ選ぶ</h3><div class="dellist">${game.hand.map(h => `<button data-id="${h.id}">${shapeSvg(CARDS[h.key].shape, 22)}${cardLabel(h)}</button>`).join("")}</div>`, [{ label: "持ち越さない", go: () => endHand(null) }]);
-      $("#modal").querySelectorAll("[data-id]").forEach(el => el.onclick = () => { $("#modal").hidden = true; endHand(game.hand.find(h => h.id === +el.dataset.id)); });
-      return;
-    }
+    if (game.keepN > 0 && game.hand.length) { game.kept = []; return askKeep(); }
     return endHand(null);
   }
   toCpu();
 }
+// 先送り石：次の手札に持ち越す石を1つずつ選ぶ。使った先送り石の数まで選べる（2026-12-15 作者の判断。前は何回使っても1枚だった）
+function askKeep() {
+  const rest = game.hand.filter(h => !game.kept.includes(h));
+  if (game.keepN <= 0 || !rest.length) return endHand(game.kept);
+  game.busy = true; renderGame();
+  const more = game.kept.length > 0;
+  modal(`<h3>先送り石：次の手札に持ち越す石を選ぶ（あと${game.keepN}枚）</h3><div class="dellist">${rest.map(h => `<button data-id="${h.id}">${shapeSvg(CARDS[h.key].shape, 22)}${cardLabel(h)}</button>`).join("")}</div>`, [{ label: more ? "これ以上持ち越さない" : "持ち越さない", go: () => endHand(game.kept) }]);
+  $("#modal").querySelectorAll("[data-id]").forEach(el => el.onclick = () => { $("#modal").hidden = true; game.kept.push(rest.find(h => h.id === +el.dataset.id)); game.keepN--; askKeep(); });
+}
 function refreshHand(kept) {
-  game.keepOne = false;
-  game.discard.push(...game.hand.filter(h => h !== kept)); game.hand = [];
-  drawHand(kept);
+  const keep = (kept || []).slice();
+  game.keepN = 0; game.kept = [];
+  game.discard.push(...game.hand.filter(h => !keep.includes(h))); game.hand = [];
+  drawHand(keep);
   if (game.inkyoNote) { game.msg += " " + game.inkyoNote; game.inkyoNote = ""; }
 }
 function endHand(kept) {

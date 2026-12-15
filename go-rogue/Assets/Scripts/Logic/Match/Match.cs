@@ -145,7 +145,10 @@ namespace GoRogue.Game
         public bool Sealed;
         public bool Hijack;
         public bool FujiExtra;
-        public bool KeepOne;
+        /// <summary>先送り石：この手札の終わりに持ち越せる枚数（使った先送り石の数。2026-12-15 から）</summary>
+        public int KeepN;
+        /// <summary>先送り石：持ち越すと選んだ石（選んでいる途中）</summary>
+        public List<Card> Kept = new List<Card>();
         public bool HayauchiCont;
         public bool ExtraTurn;
         public bool HandPending;
@@ -171,6 +174,13 @@ namespace GoRogue.Game
         public string AutoNote = "";
         public List<int> AutoPts = new List<int>();
         public readonly List<FxEvent> Fx = new List<FxEvent>();
+
+        /// <summary>
+        /// 最後に手札から使った札と、置いた点（試作の animUse）。画面が「手札から盤へ札が飛ぶ」演出に使い、見せたら画面が消す。
+        /// 見た目のためだけの値で、ゲームの進み方には使わない。
+        /// </summary>
+        public int AnimUseId = -1;
+        public int[] AnimUsePts;
         public NextStep Next = NextStep.Player;
 
         /// <summary>空の盤の対局を作る（山は deck を並べ替えたもの。手札はまだ引かない）</summary>
@@ -291,12 +301,15 @@ namespace GoRogue.Game
             }
         }
 
-        public void DrawHand(Card kept)
+        public void DrawHand(List<Card> kept)
         {
             RefillTo(5);
             if (kept != null)
             {
-                AddToHand(kept);
+                foreach (var c in kept)
+                {
+                    AddToHand(c); // 先送り石で持ち越した石（7枚を超える分は捨て札へ）
+                }
             }
 
             ActionsLeft = 3;
@@ -304,19 +317,21 @@ namespace GoRogue.Game
             Single = false;
         }
 
-        void RefreshHand(Card kept)
+        void RefreshHand(List<Card> kept)
         {
-            KeepOne = false;
+            var keep = kept != null ? new List<Card>(kept) : new List<Card>();
+            KeepN = 0;
+            Kept = new List<Card>();
             foreach (var h in Hand)
             {
-                if (h != kept)
+                if (!keep.Contains(h))
                 {
                     Discard.Add(h);
                 }
             }
 
             Hand = new List<Card>();
-            DrawHand(kept);
+            DrawHand(keep);
             if (InkyoNote != "")
             {
                 Msg += " " + InkyoNote;

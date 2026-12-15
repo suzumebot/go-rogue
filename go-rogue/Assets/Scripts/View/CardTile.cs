@@ -21,14 +21,20 @@ namespace GoRogue.Game
         private readonly CanvasGroup _group;
         private readonly List<Image> _dots = new List<Image>();
         private string _shownShape;
+        private bool _playable = true;
+        private bool _veiled;
 
         public RectTransform Rect { get; }
+
+        /// <summary>並びの中の本来の位置（手札が詰まる動きのあいだは、ここからずらして見せる）</summary>
+        public Vector2 BasePosition { get; }
 
         public CardTile(Transform parent, string name, Vector2 position, Vector2 size, int index, Action<int> onClick, Action<int> onEnter, Action onExit)
         {
             _button = UiKit.CreateButton(name, parent, "", 24f, () => onClick(index), "se_button");
             Rect = (RectTransform)_button.transform;
             UiKit.Place(Rect, new Vector2(0.5f, 0.5f), position, size);
+            BasePosition = position;
             _face = _button.GetComponent<Image>();
             _outline = _button.GetComponent<Outline>();
             _group = _button.gameObject.AddComponent<CanvasGroup>();
@@ -62,6 +68,25 @@ namespace GoRogue.Game
             _button.gameObject.SetActive(visible);
         }
 
+        /// <summary>山から飛んでくる途中の札は、着くまで隠しておく（押せない）。試作の arriving と同じ</summary>
+        public void Veil(bool veiled)
+        {
+            _veiled = veiled;
+            ApplyAlpha();
+        }
+
+        /// <summary>本来の位置から offset だけずらして見せる（Vector2.zero で本来の位置）</summary>
+        public void SetOffset(Vector2 offset)
+        {
+            Rect.anchoredPosition = BasePosition + offset;
+        }
+
+        private void ApplyAlpha()
+        {
+            _group.alpha = _veiled ? 0f : _playable ? 1f : 0.45f;
+            _group.blocksRaycasts = !_veiled;
+        }
+
         public void Set(Card card, string shapeKey, bool selected, bool playable, bool single, int oi, string sub, string block)
         {
             var def = card.Def;
@@ -74,7 +99,8 @@ namespace GoRogue.Game
                 _outline.effectDistance = selected ? new Vector2(5f, -5f) : new Vector2(2f, -2f);
             }
 
-            _group.alpha = playable ? 1f : 0.45f;
+            _playable = playable;
+            ApplyAlpha();
             // 補足（積み石の次の形・鏡写し石の形・伸び石の向き）と、置けない札の印
             _sub.text = (sub ?? "") + (string.IsNullOrEmpty(block) ? "" : (string.IsNullOrEmpty(sub) ? "" : " ") + "<color=#B4472C>" + block + "</color>");
             string shape = single ? Shapes.Normal : shapeKey;
