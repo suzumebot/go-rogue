@@ -690,7 +690,9 @@ function playerPlace() {
   if (card.key === "souji") {
     let i = game.draw.findIndex(d => d.key === "normal"), from = game.draw;
     if (i < 0) { i = game.discard.findIndex(d => d.key === "normal"); from = game.discard; }
-    if (i >= 0) { game.exile.push(from.splice(i, 1)[0]); note += "普通の石を1枚除外した。"; }
+    // 山にも捨て札にもなければ、手札から（2026-12-15 作者の判断）
+    if (i < 0) { i = game.hand.findIndex(d => d.key === "normal"); from = game.hand; }
+    if (i >= 0) { game.exile.push(from.splice(i, 1)[0]); note += from === game.hand ? "手札の普通の石を1枚除外した。" : "普通の石を1枚除外した。"; }
   }
   if (card.key === "seicho") game.uses[card.id] = (game.uses[card.id] || 0) + 1;
   { const lk = card.key + (game.single ? "(1つだけ)" : ""); game.log.used[lk] = (game.log.used[lk] || 0) + 1; if (game.single) game.log.res_used++; }

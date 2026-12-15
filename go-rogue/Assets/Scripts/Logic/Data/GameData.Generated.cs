@@ -14,7 +14,7 @@ namespace GoRogue.Game
             new CardDef { Key = "niko", Owner = "shared", Name = "二子石", Short = "つながった2つを置く", Desc = "つながった2つを置く", Shape = "niko", Rar = 1, Ch = 0 },
             new CardDef { Key = "tobi", Owner = "shared", Name = "一間トビ石", Short = "1つ空けて2つ置く", Desc = "1つ空けて2つ置く", Shape = "tobi", Rar = 1, Ch = 0 },
             new CardDef { Key = "keima", Owner = "shared", Name = "桂馬石", Short = "桂馬の位置に2つ置く", Desc = "桂馬の位置に2つ置く", Shape = "keima", Rar = 1, Ch = 0 },
-            new CardDef { Key = "souji", Owner = "shared", Name = "掃除石", Short = "1つ置く＋山の普通の石を1枚除外", Desc = "1つ置く。山の普通の石を1枚、この局だけ除外（山になければ捨て札から）", Shape = "normal", Rar = 1, Ch = 0 },
+            new CardDef { Key = "souji", Owner = "shared", Name = "掃除石", Short = "1つ置く＋山の普通の石を1枚除外", Desc = "1つ置く。山の普通の石を1枚、この局だけ除外（山になければ捨て札から、捨て札にもなければ手札から）", Shape = "normal", Rar = 1, Ch = 0 },
             new CardDef { Key = "ikenie", Owner = "acro", Name = "生贄石", Short = "斜めに3つ。手札の普通の石1枚も除外", Desc = "手札に普通の石があるときだけ使える。斜めに3つ置き、この石と手札の普通の石1枚を、この局だけ除外", Shape = "naname", Rar = 1, Ch = 0, Exile = true, NeedNormal = true },
             new CardDef { Key = "seicho", Owner = "mason", Name = "成長石", Short = "1つ置く。1局で3回使うと二子石に", Desc = "1つ置く。1局で3回使うと、対局のあとで二子石に変わる", Shape = "normal", Rar = 1, Ch = 0 },
             new CardDef { Key = "gattai", Owner = "mason", Name = "合体石", Short = "手に入れると二子石に変わる", Desc = "手に入れたとき、普通の石2枚を削除して二子石に変わる", Shape = "normal", Rar = 1, Ch = 0, Acquire = "gattai" },

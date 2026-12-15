@@ -717,7 +717,7 @@ const CARDS = {
   niko: { owner: "shared", name: "二子石", short: "つながった2つを置く", shape: "niko", rar: 1, desc: "つながった2つを置く" },
   tobi: { owner: "shared", name: "一間トビ石", short: "1つ空けて2つ置く", shape: "tobi", rar: 1, desc: "1つ空けて2つ置く" },
   keima: { owner: "shared", name: "桂馬石", short: "桂馬の位置に2つ置く", shape: "keima", rar: 1, desc: "桂馬の位置に2つ置く" },
-  souji: { owner: "shared", name: "掃除石", short: "1つ置く＋山の普通の石を1枚除外", shape: "normal", rar: 1, desc: "1つ置く。山の普通の石を1枚、この局だけ除外（山になければ捨て札から）" },
+  souji: { owner: "shared", name: "掃除石", short: "1つ置く＋山の普通の石を1枚除外", shape: "normal", rar: 1, desc: "1つ置く。山の普通の石を1枚、この局だけ除外（山になければ捨て札から、捨て札にもなければ手札から）" },
   ikenie: { owner: "acro", name: "生贄石", short: "斜めに3つ。手札の普通の石1枚も除外", shape: "naname", rar: 1, needNormal: true, exile: true, desc: "手札に普通の石があるときだけ使える。斜めに3つ置き、この石と手札の普通の石1枚を、この局だけ除外" },
   seicho: { owner: "mason", name: "成長石", short: "1つ置く。1局で3回使うと二子石に", shape: "normal", rar: 1, desc: "1つ置く。1局で3回使うと、対局のあとで二子石に変わる" },
   gattai: { owner: "mason", name: "合体石", short: "手に入れると二子石に変わる", shape: "normal", rar: 1, acquire: "gattai", desc: "手に入れたとき、普通の石2枚を削除して二子石に変わる" },
@@ -1659,7 +1659,9 @@ function playerPlace() {
   if (card.key === "souji") {
     let i = game.draw.findIndex(d => d.key === "normal"), from = game.draw;
     if (i < 0) { i = game.discard.findIndex(d => d.key === "normal"); from = game.discard; }
-    if (i >= 0) { game.exile.push(from.splice(i, 1)[0]); note += "普通の石を1枚除外した。"; }
+    // 山にも捨て札にもなければ、手札から（2026-12-15 作者の判断）
+    if (i < 0) { i = game.hand.findIndex(d => d.key === "normal"); from = game.hand; }
+    if (i >= 0) { game.exile.push(from.splice(i, 1)[0]); note += from === game.hand ? "手札の普通の石を1枚除外した。" : "普通の石を1枚除外した。"; }
   }
   if (card.key === "seicho") game.uses[card.id] = (game.uses[card.id] || 0) + 1;
   { const lk = card.key + (game.single ? "(1つだけ)" : ""); game.log.used[lk] = (game.log.used[lk] || 0) + 1; if (game.single) game.log.res_used++; }

@@ -107,11 +107,18 @@ namespace GoRogue.Game
                     from = Discard;
                 }
 
+                if (i < 0)
+                {
+                    // 山にも捨て札にもなければ、手札から（2026-12-15 作者の判断）
+                    i = Hand.FindIndex(d => d.Key == "normal");
+                    from = Hand;
+                }
+
                 if (i >= 0)
                 {
                     Exile.Add(from[i]);
                     from.RemoveAt(i);
-                    note += "普通の石を1枚除外した。";
+                    note += from == Hand ? "手札の普通の石を1枚除外した。" : "普通の石を1枚除外した。";
                 }
             }
 
