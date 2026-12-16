@@ -46,6 +46,9 @@ const GEN = (() => {
     lastP: game.lastPts[1] || [], lastC: game.lastPts[2] || [],
     msg: game.msg || "", moveFrom: game.moveFrom, sel: game.sel, oi: game.oi, single: !!game.single, cursor: game.cursor,
     uses: Object.entries(game.uses).map(([k, v]) => [+k, v]).sort((a, b) => a[0] - b[0]),
+    // プレイ記録の数（2026-12-16 から。③を封じた回数・パス・貯めるものを使った回数・使った石）
+    logSealed: game.log.sealed, logPasses: game.log.passes, logResUsed: game.log.res_used,
+    logUsed: Object.entries(game.log.used).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)),
     passCount: game.passCount, passed: !!game.playerPassedCounted, idle: game.idle || 0, moves: game.moves,
     over: !!game.over, busy: !!game.busy, keepModal: keepModalOpen(), inkyoNote: game.inkyoNote || "",
     slot: game.slot, patIdx: game.patIdx, phase2: !!game.phase2,
@@ -172,6 +175,7 @@ const GEN = (() => {
       moveFrom: -1, sel: -1, oi: 0, single: false, cursor: -1, uses: {}, passCount: 0, playerPassedCounted: false, idle: ri(3), moves: ri(10),
       over: false, busy: false, msg: "", inkyoNote: "", fullNote: "", slot: ri(3), cpuLastKey: rnd() < 0.5 ? rp(SHAPE_KEYS) : null,
       lastPts: { 1: [], 2: [] }, last: null, marks: null, cpuTurnBan: null,
+      log: { start: Date.now(), hp_before: 0, sealed: 0, passes: 0, res_used: 0, used: {} }, // プレイ記録の数は0から（C# 版も0から）
     });
     const md = game.phase2 ? cpu.phase2 : cpu;
     game.patIdx = ri(md.patterns.length);

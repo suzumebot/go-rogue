@@ -71,12 +71,23 @@ namespace GoRogue.Game
             y -= 90f;
             OverlayButton(-130f, y, 420f, 100f, "はじめる", StartRun, true);
             OverlayButton(230f, y, 240f, 100f, "遊び方", () => OpenHowTo(OpenTitle));
+            y -= 120f;
+            OverlayButton(0f, y, 600f, 64f, $"<size=80%>プレイ記録の送信：<b>{ConsentLabel()}</b>　変える</size>", () => ChooseConsent("settings", OpenTitle));
+            FitOverlay(y - 64f);
         }
 
         private void StartRun()
         {
+            // 最初の挑戦の前に、プレイ記録を送るかどうかを聞く（試作と同じ）
+            if (LogConsent() == null)
+            {
+                ChooseConsent("first", StartRun);
+                return;
+            }
+
             var rng = new Rng((uint)Environment.TickCount);
             _run = Run.Start(GameData.Characters[_titleChara], _titleDiff, _titleCh, rng);
+            BeginRunLog(); // 前に途中で閉じた挑戦の記録を送り、この挑戦の記録を始める
             RefreshHeader();
             var starters = _run.Starters();
             float y = BeginOverlay($"{_run.Chara.Name}：最初の専用石を1つ選ぶ", 640f, false);
@@ -207,7 +218,7 @@ namespace GoRogue.Game
             float y = BeginOverlay("最初からやり直す？", 380f, true, back);
             y = OverlayText(y, "今の挑戦をやめて、タイトルに戻る。", 28f, 80f);
             y -= 20f;
-            OverlayButton(0f, y, 380f, 96f, "タイトルに戻る", OpenTitle, true);
+            OverlayButton(0f, y, 380f, 96f, "タイトルに戻る", () => { EndRunLog("abandoned"); OpenTitle(); }, true);
         }
 
         // ---------------------------------------------------------------- 対局のメニューと結果
@@ -412,6 +423,7 @@ namespace GoRogue.Game
             if (_summary == null)
             {
                 _summary = _run.ApplyResult();
+                LogBattle(_summary); // プレイ記録：1局の記録を送り、挑戦の記録を保存しておく
                 RefreshHeader();
             }
 
@@ -473,11 +485,11 @@ namespace GoRogue.Game
             for (int i = 0; i < cands.Count; i++)
             {
                 string k = cands[i];
-                OverlayCard(-300f + i * 300f, y, 284f, 460f, k, () => AddCard(k, next));
+                OverlayCard(-300f + i * 300f, y, 284f, 460f, k, () => { LogReward(cands, k); AddCard(k, next); });
             }
 
             y -= 480f;
-            OverlayButton(-200f, y, 340f, 84f, "受け取らない", () => next());
+            OverlayButton(-200f, y, 340f, 84f, "受け取らない", () => { LogReward(cands, null); next(); });
             OverlayButton(200f, y, 340f, 84f, $"デッキを見る（{_run.Deck.Count}枚）", () => OpenDeckTabs(0, () => OpenReward(next)));
         }
 
@@ -508,7 +520,7 @@ namespace GoRogue.Game
             }
 
             y -= 330f;
-            OverlayButton(0f, y, 420f, 84f, "何もせずに進む", LeaveRest);
+            OverlayButton(0f, y, 420f, 84f, "何もせずに進む", () => { _run.Log?.AddRestSkip(); LeaveRest(); });
         }
 
         private void LeaveRest()
@@ -527,6 +539,7 @@ namespace GoRogue.Game
                 var c = list[i];
                 OverlayStoneButton(-300f + (i % 3) * 300f, y - (i / 3) * 90f, 284f, 78f, c, () =>
                 {
+                    _run.Log?.AddForge(c.Key);
                     _run.Forge(c.Id);
                     Notice("鍛えた！", $"{c.Label}になった。＋：形のまま置くと{ResName()}が1つ貯まる", LeaveRest, "進む");
                 });
@@ -580,13 +593,14 @@ namespace GoRogue.Game
         private void OpenCombineOffer(List<int> picked)
         {
             string gave = string.Join("と", picked.Select(id => _run.Deck.First(d => d.Id == id).Label));
+            var gaveKeys = picked.Select(id => _run.Deck.First(d => d.Id == id).Key).ToList(); // プレイ記録（差し出す前に読む）
             var offer = _run.CombineOffer(picked);
             float y = BeginOverlay("組む：新しい石を1つ選ぶ", 700f, false);
             y = OverlayText(y, $"{gave}を差し出した。受け取らないは選べない。", 24f, 50f);
             for (int i = 0; i < offer.Count; i++)
             {
                 string k = offer[i];
-                OverlayCard(-300f + i * 300f, y, 284f, 460f, k, () => AddCard(k, LeaveRest));
+                OverlayCard(-300f + i * 300f, y, 284f, 460f, k, () => { _run.Log?.AddCombine(gaveKeys, offer, k); AddCard(k, LeaveRest); });
             }
         }
 
@@ -594,6 +608,7 @@ namespace GoRogue.Game
 
         private void OpenEnd(bool clear)
         {
+            EndRunLog(clear ? "clear" : "gameover"); // プレイ記録：挑戦の記録を送る
             float y = BeginOverlay(clear ? "踏破！" : "ゲームオーバー", 440f, false);
             y = OverlayText(y, clear ? $"最終ボスを倒した！ 難易度：{GameData.Diffs[_run.Diff].Name}" : $"{_run.Chapter.Name}で力尽きた。", 30f, 70f);
             y = OverlayText(y, $"デッキ {_run.Deck.Count}枚", 26f, 50f);

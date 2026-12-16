@@ -580,6 +580,9 @@ if (vectorsPath != null)
     }
 }
 
+// プレイ記録（β版）の中身（2026-12-16 から）
+PlayLogTests.Run(Check);
+
 var cpuVectors = FindVectors("cpu_vectors.json");
 Check("照合用のデータ（Tools/Vectors/cpu_vectors.json）がある", cpuVectors != null);
 if (cpuVectors != null)

@@ -175,6 +175,10 @@ namespace GoRogue.Game
         public List<int> AutoPts = new List<int>();
         public readonly List<FxEvent> Fx = new List<FxEvent>();
 
+        /// <summary>プレイ記録（β版）の数（試作の game.log）：③を封じた回数・パスの回数・貯めるものを使った回数・使った石。ゲームの進み方には使わない</summary>
+        public int LogSealed, LogPasses, LogResUsed;
+        public readonly Dictionary<string, int> LogUsed = new Dictionary<string, int>();
+
         /// <summary>
         /// 最後に手札から使った札と、置いた点（試作の animUse）。画面が「手札から盤へ札が飛ぶ」演出に使い、見せたら画面が消す。
         /// 見た目のためだけの値で、ゲームの進み方には使わない。

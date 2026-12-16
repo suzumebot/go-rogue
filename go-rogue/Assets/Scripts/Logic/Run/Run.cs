@@ -70,6 +70,8 @@ namespace GoRogue.Game
         /// <summary>章ごとのボス（最初にその章のマップを見たときに決まる）</summary>
         public Dictionary<int, string> Bosses = new Dictionary<int, string>();
         public Rng Rng;
+        /// <summary>プレイ記録（β版）のための数（試作の run.log）。送らないときも作る。ゲームの進み方には使わない</summary>
+        public RunLog Log;
 
         /// <summary>今の対局と、そのマスの種類（battle・elite・boss）</summary>
         public Match Match;

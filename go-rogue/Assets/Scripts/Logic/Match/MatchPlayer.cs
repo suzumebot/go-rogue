@@ -127,6 +127,14 @@ namespace GoRogue.Game
                 Uses[card.Id] = (Uses.TryGetValue(card.Id, out var u) ? u : 0) + 1;
             }
 
+            // プレイ記録：使った石（1つだけで打ったものは別に数える）
+            string usedKey = card.Key + (Single ? "(1つだけ)" : "");
+            LogUsed[usedKey] = (LogUsed.TryGetValue(usedKey, out var used) ? used : 0) + 1;
+            if (Single)
+            {
+                LogResUsed++;
+            }
+
             if (Single)
             {
                 Reserve--;
@@ -1269,6 +1277,7 @@ namespace GoRogue.Game
             Discard.Add(card);
             PassCount++;
             PlayerPassedCounted = true;
+            LogPasses++;
             Idle++;
             Msg = $"パス（{CardName(card.Key)}を捨てた）";
             ActionsLeft--;
@@ -1333,6 +1342,7 @@ namespace GoRogue.Game
             Hand.RemoveAt(Sel);
             Discard.Add(card);
             Reserve--;
+            LogResUsed++;
             var c = DrawOne();
             string got = "引ける石がなかった。";
             if (c != null)
@@ -1390,6 +1400,7 @@ namespace GoRogue.Game
 
             SetRange3(moved);
             Reserve--;
+            LogResUsed++;
             Blocked3 = Remaining3(Board) == 0;
             Msg = $"策：③の範囲を{new[] { "上", "右", "下", "左" }[d]}へ1マスずらした。" + (Blocked3 ? "③を封じた！" : "");
         }

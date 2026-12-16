@@ -46,6 +46,9 @@ Desktop.ini
 # unityroom の HMAC 認証キー（リポジトリに載せない。go-reel と同じ）
 /go-rogue/Assets/Resources/unityroom-hmac.txt
 /go-rogue/Assets/Resources/unityroom-hmac.txt.meta
+# プレイ記録の送り先（URL と合言葉）。開発中はテスト用の受け口、公開用のビルドだけ本物（2026-12-16 作者の判断）
+/go-rogue/Assets/Resources/log_endpoint.json
+/go-rogue/Assets/Resources/log_endpoint.json.meta
 
 # Python のキャッシュ
 __pycache__/

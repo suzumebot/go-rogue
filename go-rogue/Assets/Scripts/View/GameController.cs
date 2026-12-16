@@ -296,6 +296,7 @@ namespace GoRogue.Game
             _callout.gameObject.SetActive(false);
             _m = m;
             _summary = null;
+            _battleStartUtc = System.DateTime.UtcNow; // プレイ記録：対局の秒数
             _fxDelay = 0f;
             _kusabiShown = false;
             _manualWaiting = false;

@@ -458,6 +458,11 @@ namespace GoRogue.Game
             else
             {
                 bool sealed3 = Slot == 2 && Range3 != null;
+                if (sealed3)
+                {
+                    LogSealed++;
+                }
+
                 Msg = sealed3 ? $"CPU：③の{nm}を置けない！ 封じた（パス。終局の判定には数えない）" : $"CPU：{d.Why}のでパス（終局の判定には数えない）";
                 // 策士：③を封じたら、奪った手を使える（手札を補充する前に、残りの手札でもう1手打てる）
                 if (sealed3 && HandPending && Hand.Count > 0)
