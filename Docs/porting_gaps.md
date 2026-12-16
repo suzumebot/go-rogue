@@ -62,7 +62,7 @@
 
 ## 4. プレイ記録（β版）
 
-2026-12-16 に入れた。Unity エディタからテスト用の受け口へ送れることを確かめた（consent・battle・途中で閉じた run・やり直しの run）。WebGL のビルドから送れるかは、まだ確かめていない。記録の中身はロジック（`Logic/Run/PlayLog.cs`）、送るのは画面（`View/GameController.PlayLog.cs`）。ゲームの版（ver）は `unity-0.1`。
+2026-12-16 に入れた。Unity エディタからテスト用の受け口へ送れることを確かめた（consent・battle・途中で閉じた run・やり直しの run）。2026-12-16 に、テスト用の受け口に向けた WebGL のビルド（Build And Run、手元のサーバー）からも送れることを確かめた。unityroom から本物へ送れることは、公開のときに作者が遊んで確かめる。記録の中身はロジック（`Logic/Run/PlayLog.cs`）、送るのは画面（`View/GameController.PlayLog.cs`）。ゲームの版（ver）は `unity-0.1`。
 
 - [x] 送るかどうかの確認（最初の挑戦の前と、タイトルの設定）
 - [x] 対局・挑戦の記録の送信（試作の gas_receiver.gs と同じ送り先と形）
