@@ -54,7 +54,9 @@ namespace GoRogue.Game
             {
                 int index = i;
                 var c = GameData.Characters[i];
-                OverlayButton(-300f + i * 300f, y, 280f, 76f, c.Name, () => { _titleChara = index; OpenTitle(); }, false, i == _titleChara);
+                var cb = OverlayButton(-300f + i * 300f, y, 280f, 76f, c.Name, () => { _titleChara = index; OpenTitle(); }, false, i == _titleChara);
+                Icons.Crest(cb.transform, c.Key, new Vector2(0f, 0.5f), new Vector2(42f, 0f), 52f); // キャラクターの紋
+                ShiftLabel(cb, 64f);
             }
 
             y -= 86f;
@@ -170,6 +172,7 @@ namespace GoRogue.Game
             Label(-380f, bossRow, "ボス");
             var bb = OverlayButton(60f, bossRow, 560f, 90f, boss.Name, () => EnterNode("boss"), bossNow);
             Theme.Paint(bb, Theme.Cpu, Theme.Cpu, Color.white); // ボスのマスは藍（試作の .node.boss）
+            NodeIcon(bb, "boss");
             bb.interactable = bossNow;
             y -= 110f;
             for (int f = ch.Floors.Count - 1; f >= 0; f--)
@@ -187,6 +190,8 @@ namespace GoRogue.Game
                     {
                         eo.effectColor = Theme.Cpu; // 強敵のマスは藍の枠（試作の .node.elite）
                     }
+
+                    NodeIcon(b, t);
                     b.interactable = now;
                 }
 
@@ -197,6 +202,23 @@ namespace GoRogue.Game
             OverlayButton(-200f, y - 10f, 340f, 70f, $"デッキを見る（{_run.Deck.Count}枚）", () => OpenDeckTabs(0, OpenMap));
             OverlayButton(200f, y - 10f, 340f, 70f, "最初からやり直す", () => ConfirmRestart(OpenMap)); // 閉じたらマップに戻る
             FitOverlay(y - 80f); // ボスの説明が長いと窓を伸ばす（2026-12-15 作者の指摘）
+        }
+
+        /// <summary>マップのマスの印を、ボタンの左に描く（文字は印の右から）</summary>
+        private static void NodeIcon(Button b, string node)
+        {
+            Icons.Node(b.transform, node, new Vector2(0f, 0.5f), new Vector2(46f, 0f), 60f);
+            ShiftLabel(b, 76f);
+        }
+
+        /// <summary>ボタンの文字の左の端を left だけあける（左に印を置くとき）</summary>
+        private static void ShiftLabel(Button b, float left)
+        {
+            var label = b.GetComponentInChildren<TMPro.TextMeshProUGUI>();
+            if (label != null)
+            {
+                label.rectTransform.offsetMin = new Vector2(left, label.rectTransform.offsetMin.y);
+            }
         }
 
         private void Label(float x, float y, string text)
