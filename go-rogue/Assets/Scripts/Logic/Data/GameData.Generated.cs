@@ -529,7 +529,7 @@ namespace GoRogue.Game
 
         public static readonly IReadOnlyList<CharacterDef> Characters = new[]
         {
-            new CharacterDef { Key = "mason", Name = "石工", Theme = "塊・成長・しぶとさ", Ready = true, FixedCard = "tsumi", Desc = "大きい塊を作り、石を育て、取られにくい石で粘る。終盤は大きい形が置けず、予備の石が足りなくなりがち" },
+            new CharacterDef { Key = "mason", Name = "石工", Theme = "塊・成長・しぶとさ", Ready = true, FixedCard = "tsumi", Desc = "大きい塊を作り、石を育て、取られにくい石で粘る。気合を使うと、自分の石と重なる点を飛ばして形を置ける（重ね置き）" },
             new CharacterDef { Key = "acro", Name = "軽業師", Theme = "離れた石・手札回し・色を変える", Ready = true, FixedCard = "tobiishi", Desc = "離れた形で広く打ち、手札を回して必要な石を引き、相手の石の色や位置を変える。石が薄く、切られやすい" },
             new CharacterDef { Key = "tact", Name = "策士", Theme = "予告・罠・置ける場所を縛る", Ready = true, FixedCard = "fuji", Desc = "CPUの③を止める・ずらす・消す。③を封じると、手札を補充する前に残りの手札でもう1手打てる。罠の石で取りに来たCPUを罰する。自分の石は小さく、陣地を取る力は弱い" },
         };

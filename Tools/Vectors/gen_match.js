@@ -44,7 +44,7 @@ const GEN = (() => {
     nerfNext: !!game.nerfNext, hijack: !!game.hijack, sealed: !!game.sealed, noRoom3: !!game.noRoom3, mimicKey: game.mimicKey || "",
     range3: rangeOut(game.range3), range3V: rangeOut(game.range3V), blocked3: !!game.blocked3,
     lastP: game.lastPts[1] || [], lastC: game.lastPts[2] || [],
-    msg: game.msg || "", moveFrom: game.moveFrom, sel: game.sel, oi: game.oi, single: !!game.single, cursor: game.cursor,
+    msg: game.msg || "", moveFrom: game.moveFrom, sel: game.sel, oi: game.oi, kasane: !!game.kasane, cursor: game.cursor,
     uses: Object.entries(game.uses).map(([k, v]) => [+k, v]).sort((a, b) => a[0] - b[0]),
     // プレイ記録の数（2026-12-16 から。③を封じた回数・パス・貯めるものを使った回数・使った石）
     logSealed: game.log.sealed, logPasses: game.log.passes, logResUsed: game.log.res_used,
@@ -172,7 +172,7 @@ const GEN = (() => {
       reserve: ri(4), reserveStep: ri(2), actionsLeft: 1 + ri(3), tsumi: ri(4), seqN: 20 + ri(5), rendan: false,
       fujiExtra: false, keepN: rnd() < 0.2 ? 1 + (rnd() < 0.3 ? 1 : 0) : 0, kept: [], hayauchiCont: false, extraTurn: rnd() < 0.1, handPending: false,
       nerfNext: rnd() < 0.2, hijack: rnd() < 0.1, sealed: rnd() < 0.1, noRoom3: rnd() < 0.1, phase2: !!cpu.phase2 && rnd() < 0.4,
-      moveFrom: -1, sel: -1, oi: 0, single: false, cursor: -1, uses: {}, passCount: 0, playerPassedCounted: false, idle: ri(3), moves: ri(10),
+      moveFrom: -1, sel: -1, oi: 0, kasane: false, cursor: -1, uses: {}, passCount: 0, playerPassedCounted: false, idle: ri(3), moves: ri(10),
       over: false, busy: false, msg: "", inkyoNote: "", fullNote: "", slot: ri(3), cpuLastKey: rnd() < 0.5 ? rp(SHAPE_KEYS) : null,
       lastPts: { 1: [], 2: [] }, last: null, marks: null, cpuTurnBan: null,
       log: { start: Date.now(), hp_before: 0, sealed: 0, passes: 0, res_used: 0, used: {} }, // プレイ記録の数は0から（C# 版も0から）
@@ -217,15 +217,15 @@ const GEN = (() => {
     if (k < 0.16) {
       game.busy = false;
       if (run.chara.key === "tact") {
-        const d = ri(4); toggleSingle();
+        const d = ri(4); pressGauge();
         const btn = modalEl().querySelector(`[data-d="${d}"]`);
         if (btn && !btn.disabled && !modalEl().hidden) btn.click();
         modalEl().hidden = true;
         return { t: "saku", d };
       }
       if (i < 0) return null;
-      game.sel = i; toggleSingle();
-      return { t: run.chara.key === "acro" ? "swap" : "single", i };
+      game.sel = i; pressGauge();
+      return { t: run.chara.key === "acro" ? "swap" : "kasane", i };
     }
     if (k < 0.2) {
       const ki = game.hand.findIndex(h => CARDS[h.key].action === "kumotsu");

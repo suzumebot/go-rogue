@@ -247,7 +247,7 @@ const RANGE_DESC = { "自": "CPUの最後の石の近く", "相": "あなたの�
 // キャラクター
 const CHARACTERS = [
   { key: "mason", name: "石工", theme: "塊・成長・しぶとさ", ready: true, fixed: "tsumi",
-    desc: "大きい塊を作り、石を育て、取られにくい石で粘る。終盤は大きい形が置けず、予備の石が足りなくなりがち" },
+    desc: "大きい塊を作り、石を育て、取られにくい石で粘る。気合を使うと、自分の石と重なる点を飛ばして形を置ける（重ね置き）" },
   { key: "acro", name: "軽業師", theme: "離れた石・手札回し・色を変える", ready: true, fixed: "tobiishi",
     desc: "離れた形で広く打ち、手札を回して必要な石を引き、相手の石の色や位置を変える。石が薄く、切られやすい" },
   { key: "tact", name: "策士", theme: "予告・罠・置ける場所を縛る", ready: true, fixed: "fuji",

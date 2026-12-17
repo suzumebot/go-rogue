@@ -32,7 +32,7 @@ namespace GoRogue.Game
             { "bun", "石を1つ置く。3手ごとに隣に白い石が増える（3回）" },
         };
 
-        public string PlusNote => $"＋：形のまま置くと{ResName}が1つ貯まる";
+        public string PlusNote => $"＋：置くと{ResName}が1つ貯まる";
 
         /// <summary>自分の石の効果の説明（なければ空）</summary>
         public string MetaDesc(StoneRec rec)
@@ -192,17 +192,17 @@ namespace GoRogue.Game
             return "";
         }
 
-        /// <summary>手札の札の説明。sel は選んでいる札か（1つだけの説明が付く）</summary>
+        /// <summary>手札の札の説明。sel は選んでいる札か（重ね置きの説明が付く）</summary>
         public string CardDesc(Card card, bool sel)
         {
             var def = card.Def;
-            if (card.Plus && !(sel && Single))
+            string kas = sel && Kasane ? "（重ね置き：自分の石と重なる点は飛ばして置く。気合を1つ使う）" : "";
+            if (card.Plus)
             {
-                return $"<b>{def.Name}＋</b>：{def.Short}。{PlusNote.Replace("＋：", "")}";
+                return $"<b>{def.Name}＋</b>：{def.Short}。{PlusNote.Replace("＋：", "")}{kas}";
             }
 
-            string single = sel && Single ? "（1つだけ：普通の石として打つ。予備の石を1つ使う）" : "";
-            return $"<b>{def.Name}</b>：{(single != "" ? single : def.Short)}";
+            return $"<b>{def.Name}</b>：{def.Short}{kas}";
         }
 
         /// <summary>CPU の①②③を押したときの説明（石の効果と範囲）</summary>
@@ -284,7 +284,7 @@ namespace GoRogue.Game
         /// </summary>
         public string ResLine()
         {
-            string name = Chara == "acro" ? "持替" : Chara == "tact" ? "策" : "予備";
+            string name = Chara == "acro" ? "持替" : Chara == "tact" ? "策" : "気合";
             string dots = new string('●', Reserve);
             if (Reserve < ReserveMax)
             {
@@ -328,7 +328,7 @@ namespace GoRogue.Game
             }
 
             var def = card.Def;
-            if ((def.Effect == "nobi" || def.Dir) && selected && !Single)
+            if ((def.Effect == "nobi" || def.Dir) && selected)
             {
                 return "↑→↓←".Substring(Oi % 4, 1);
             }
@@ -336,7 +336,7 @@ namespace GoRogue.Game
             return "";
         }
 
-        /// <summary>置けない札の印: 「置けない」「使えない」（石工は「1つだけ可」）。置ける札は空</summary>
+        /// <summary>置けない札の印: 「置けない」「使えない」（石工は「重ね置き可」）。置ける札は空</summary>
         public string CardBlock(Card card)
         {
             if (CanPlaceAnywhere(card))
@@ -344,10 +344,10 @@ namespace GoRogue.Game
                 return "";
             }
 
-            bool dead = Chara != "mason" || Reserve <= 0 || ShapeOfCard(card) == Shapes.Normal;
+            bool dead = Chara != "mason" || Reserve <= 0 || !CanKasaneAnywhere(card);
             if (!dead)
             {
-                return "1つだけ可";
+                return "重ね置き可";
             }
 
             return card.Def.Shape == Shapes.Normal ? "置けない" : "使えない";
@@ -387,7 +387,7 @@ namespace GoRogue.Game
             {
                 parts.Add("跳ねてもう1つ置く");
             }
-            else if (card != null && !Single && card.Def.Effect == "hane")
+            else if (card != null && card.Def.Effect == "hane")
             {
                 parts.Add("矢印の向きに飛び越える相手の石がない（1つだけ置く）");
             }

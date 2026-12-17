@@ -8,7 +8,7 @@ namespace GoRogue.Game
     {
         public int Id;
         public string Key;
-        /// <summary>鍛えた石（形のまま置くと貯めるものが1つ増える）</summary>
+        /// <summary>鍛えた石（置くと貯めるものが1つ増える）</summary>
         public bool Plus;
 
         public CardDef Def => GameData.Card(Key);
@@ -122,7 +122,8 @@ namespace GoRogue.Game
         // ---- 選んでいる手
         public int Sel = -1;
         public int Oi;
-        public bool Single;
+        /// <summary>石工の重ね置き（自分の石と重なる点を飛ばして置く。気合を1つ使う。2026-12-17 から。前は「1つだけ」）</summary>
+        public bool Kasane;
         public int Cursor = -1;
         public int MoveFrom = -1;
         /// <summary>続けてもう1か所に置く途中（rendan・fuji・yoyaku）。なければ null</summary>
@@ -215,7 +216,7 @@ namespace GoRogue.Game
         public int[] Neighbors(int p) => Board.Neighbors(p);
 
         /// <summary>貯めるものの名前（キャラごと）</summary>
-        public string ResName => Chara == "acro" ? "持ち替え" : Chara == "tact" ? "策" : "予備の石";
+        public string ResName => Chara == "acro" ? "持ち替え" : Chara == "tact" ? "策" : "気合";
 
         static readonly int[][] Dirs = { new[] { -1, 0 }, new[] { 0, 1 }, new[] { 1, 0 }, new[] { 0, -1 } };
 
@@ -318,7 +319,7 @@ namespace GoRogue.Game
 
             ActionsLeft = 3;
             Sel = -1;
-            Single = false;
+            Kasane = false;
         }
 
         void RefreshHand(List<Card> kept)

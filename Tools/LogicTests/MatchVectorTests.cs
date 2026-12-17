@@ -74,10 +74,10 @@ static class MatchVectorTests
                 m.Sel = I("i");
                 m.PlayerPass();
                 break;
-            case "single":
+            case "kasane":
                 m.Busy = false;
                 m.Sel = I("i");
-                m.ToggleSingle();
+                m.ToggleKasane();
                 break;
             case "swap":
                 m.Busy = false;
@@ -251,7 +251,7 @@ static class MatchVectorTests
         m.MoveFrom = I("moveFrom");
         m.Sel = I("sel");
         m.Oi = I("oi");
-        m.Single = B("single");
+        m.Kasane = B("kasane");
         m.Cursor = I("cursor");
         foreach (var e in b.GetProperty("uses").EnumerateArray())
         {
@@ -437,7 +437,7 @@ static class MatchVectorTests
             ("moveFrom", m.MoveFrom.ToString()),
             ("sel", m.Sel.ToString()),
             ("oi", m.Oi.ToString()),
-            ("single", Bool(m.Single)),
+            ("kasane", Bool(m.Kasane)),
             ("cursor", m.Cursor.ToString()),
             ("uses", Arr(m.Uses.OrderBy(kv => kv.Key).Select(kv => IntArr(new[] { kv.Key, kv.Value })))),
             ("logSealed", m.LogSealed.ToString()),

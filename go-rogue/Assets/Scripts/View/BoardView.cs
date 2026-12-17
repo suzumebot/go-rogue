@@ -549,7 +549,7 @@ namespace GoRogue.Game
             }
 
             // 向きのある石（伸び石・跳ね石・寝返り石・入れ替え石・白黒二子石）: 跳ねた先があればそこまで、なければ1マス半先まで
-            if (m.Sel >= 0 && m.Sel < m.Hand.Count && !m.Single && pv.Pts.Length > 0)
+            if (m.Sel >= 0 && m.Sel < m.Hand.Count && pv.Pts.Length > 0)
             {
                 var def = m.Hand[m.Sel].Def;
                 if (def.Effect == "nobi" || def.Dir)

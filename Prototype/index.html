@@ -960,7 +960,7 @@ const RANGE_DESC = { "自": "CPUの最後の石の近く", "相": "あなたの�
 // キャラクター
 const CHARACTERS = [
   { key: "mason", name: "石工", theme: "塊・成長・しぶとさ", ready: true, fixed: "tsumi",
-    desc: "大きい塊を作り、石を育て、取られにくい石で粘る。終盤は大きい形が置けず、予備の石が足りなくなりがち" },
+    desc: "大きい塊を作り、石を育て、取られにくい石で粘る。気合を使うと、自分の石と重なる点を飛ばして形を置ける（重ね置き）" },
   { key: "acro", name: "軽業師", theme: "離れた石・手札回し・色を変える", ready: true, fixed: "tobiishi",
     desc: "離れた形で広く打ち、手札を回して必要な石を引き、相手の石の色や位置を変える。石が薄く、切られやすい" },
   { key: "tact", name: "策士", theme: "予告・罠・置ける場所を縛る", ready: true, fixed: "fuji",
@@ -1068,13 +1068,13 @@ function howTo() {
   modal(`<h3>遊び方</h3><ul class="rules">
     <li>あなたは黒（先手）。手札を選んで盤に置く。選んだ手札をもう一度押すと回転。</li>
     <li>手札は5枚引いて<b>3手</b>で使う。残りは捨て札になり、また5枚引く。手札が尽きたら残りの手は強制パス。</li>
-    <li>普通の石を2回打つたびに、キャラクターごとの力が1つ貯まる（対局の開始時に1つ、上限3）。石工は<b>予備の石</b>（特殊石を「1つだけ」で普通の石として打つ）、軽業師は<b>持ち替え</b>（手札を1枚捨てて1枚引く）、策士は<b>策</b>（CPUの③の範囲を1マスずらす）。パスは手札を1枚捨てる。</li>
+    <li>普通の石を2回打つたびに、キャラクターごとの力が1つ貯まる（対局の開始時に1つ、上限3）。石工は<b>気合</b>（形を置くとき、自分の石と重なる点を飛ばして置く「重ね置き」）、軽業師は<b>持ち替え</b>（手札を1枚捨てて1枚引く）、策士は<b>策</b>（CPUの③の範囲を1マスずらす）。パスは手札を1枚捨てる。</li>
     <li>石を置いたら、相手の呼吸点のない石を先に取り、次に自分の呼吸点のない石が取られる。同じ盤面に戻る手は打てない。</li>
     <li>CPUは3手セットのパターンで打つ。<b>③の範囲</b>の中に置ける場所をなくすと、CPUの3手目はパスになる。止めた石が取られると、また置けるようになる。</li>
     <li>両者が続けてパスしたら終局。盤上の石と、自分の石だけで囲んだ空き点を数え、CPUにはコミを足す。</li>
     <li>負けると目数差に応じて1〜3ダメージ。大差で勝つとHPが1回復。ボスに勝つと盤が広がり、HPが全回復。</li>
     <li>効果の残っている石には印（杭・鎧・根・盾・種・矢印など）が付く。手札を選んでいないときに押す（PCはカーソルを乗せる）と説明が出る。</li>
-    <li>キー: 1〜5 手札、R 回転、F 反転、Q 1つだけ、P パス、Enter 置く</li></ul>`, [{ label: "閉じる", main: true }]);
+    <li>キー: 1〜5 手札、R 回転、F 反転、Q 力を使う（石工は重ね置き）、P パス、Enter 置く</li></ul>`, [{ label: "閉じる", main: true }]);
 }
 
 function confirmRestart() {
@@ -1210,13 +1210,13 @@ function enterNode(t) {
 // ---------- 修行場 ----------
 // キャラクターごとの「貯めるもの」（貯め方は共通：普通の石を2回打つと1つ、上限3）
 const RES = {
-  mason: { name: "予備の石", short: "予備", btn: "1つだけ", tip: "特殊石を「1つだけ」で、普通の石として打つのに使う" },
+  mason: { name: "気合", short: "気合", btn: "重ね置き", tip: "形を置くとき、自分の石と重なる点を飛ばして置く（重ね置き）のに使う" },
   acro: { name: "持ち替え", short: "持替", btn: "持ち替え", tip: "選んだ手札を1枚捨てて、山から1枚引く（3手のうちに数えない）" },
   tact: { name: "策", short: "策", btn: "策", tip: "CPUの③の範囲を、上下左右に1マスずらす（盤からはみ出した分は範囲から外れる）" },
 };
 const resInfo = () => RES[(run && run.chara && run.chara.key) || "mason"] || RES.mason;
 const isMason = () => resInfo() === RES.mason;
-const PLUS_NOTE_OF = () => `＋：形のまま置くと${resInfo().name}が1つ貯まる`;
+const PLUS_NOTE_OF = () => `＋：置くと${resInfo().name}が1つ貯まる`;
 function restSite() {
   const done = () => { run.nodeDone[run.floor] = "rest"; run.floor++; renderMap(); };
   const canForge = run.deck.some(c => c.key !== "normal" && !c.plus);
@@ -1291,7 +1291,7 @@ function startBattle(cpuKey, nodeType) {
   game = {
     cpuKey, cpu, nodeType, n, board, history: new Set([boardKey(board)]), lastPts: { 1: [], 2: [] }, komi: cpu.komi,
     draw: shuffle(run.deck.map(d => ({ ...d })), rng), discard: [], exile: [], hand: [], actionsLeft: 3,
-    passCount: 0, playerPassedCounted: false, moves: 0, over: false, uses: {}, log: { start: Date.now(), hp_before: run.hp, sealed: 0, passes: 0, res_used: 0, used: {} }, sel: -1, oi: 0, single: false,
+    passCount: 0, playerPassedCounted: false, moves: 0, over: false, uses: {}, log: { start: Date.now(), hp_before: run.hp, sealed: 0, passes: 0, res_used: 0, used: {} }, sel: -1, oi: 0, kasane: false,
     cursor: -1, msg: "", last: null, reserve: 1, reserveStep: 0, meta: new Map(), pTurn: 0, cTurn: 0, tsumi: 0, pending: [], noEntry: new Set(), seqN: 0, moveFrom: -1, rendan: false, keepN: 0, kept: [], inkyoNote: "", banNext: new Set(), fujiExtra: false, handPending: false, extraTurn: false, nerfNext: false, skipCpu: 0, sealed: false, hijack: false, marks: null, busy: false, patIdx: 0, orderPos: 0, slot: 0, range3: null, blocked3: false,
   };
   drawHand();
@@ -1305,7 +1305,7 @@ function startBattle(cpuKey, nodeType) {
 function drawHand(kept) {
   refillTo(5);
   for (const c of kept || []) addToHand(c); // 先送り石で持ち越した石（7枚を超える分は捨て札へ）
-  game.actionsLeft = 3; game.sel = -1; game.single = false;
+  game.actionsLeft = 3; game.sel = -1; game.kasane = false;
 }
 // 手札をn枚まで引く（手数は変えない）
 // 手札に1枚加える。上限を超える分は捨て札へ（加えられたら true）
@@ -1422,7 +1422,7 @@ function shapeOfCard(card) {
 function curKey() {
   if (game.sel < 0) return null;
   const c = game.hand[game.sel];
-  return game.single ? "normal" : shapeOfCard(c);
+  return shapeOfCard(c);
 }
 // 置く候補の判定
 const DIRS = [[-1, 0], [0, 1], [1, 0], [0, -1]];
@@ -1502,23 +1502,25 @@ function previewInner(p) {
   const r = Math.floor(p / n), c = p % n;
   const card = game.hand[game.sel];
   const def = CARDS[card.key];
-  if (!game.single && def.action === "ayumi") return previewMove(p);
+  // 石工の重ね置き：使えない石（2026-12-17）
+  if (game.kasane) { const why = kasaneBlock(card); if (why) return { bad: why, pts: [] }; }
+  if (def.action === "ayumi") return previewMove(p);
   // 崩し石：自分の石を1つ取り除く（取られた扱いにはしない）
-  if (!game.single && def.action === "kuzushi") {
+  if (def.action === "kuzushi") {
     if (game.board.cells[p] !== P) return { bad: "取り除く自分の石を押す", pts: [] };
     const res = mutateAndResolve(game.board, P, (nb, m) => { nb.cells[p] = EMPTY; if (m) m.delete(p); return []; }, game.meta);
     if (game.history.has(boardKey(res.board))) return { bad: "同じ盤面に戻るので取り除けない（コウ）", pts: [] };
     return { pts: [], placed: [], res, rem: remaining3(res.board), kuzushi: p, markX: p };
   }
   // 立入禁止石：空き点を1つ、この局の間CPUが置けない点にする
-  if (!game.single && def.action === "kinshi") {
+  if (def.action === "kinshi") {
     if (game.board.cells[p] !== EMPTY) return { bad: "空き点を押す", pts: [] };
     if (cpuBan().has(p)) return { bad: "すでにCPUが置けない点", pts: [] };
     const res = { board: cloneBoard(game.board), meta: game.meta, captured: [], lost: [], events: [] };
     return { pts: [], placed: [], res, rem: remaining3(game.board), kinshi: p, markX: p };
   }
   // 土台石に普通の石を重ねる：上下左右の空き点すべてに置く
-  if (card.key === "normal" && !game.single && game.board.cells[p] === P && game.meta.get(p) && game.meta.get(p).dodai) {
+  if (card.key === "normal" && game.board.cells[p] === P && game.meta.get(p) && game.meta.get(p).dodai) {
     const empt = neighbors(p).filter(q => game.board.cells[q] === EMPTY && !pBan().has(q));
     if (!empt.length) return { bad: "土台石の上下左右に空き点がない", pts: [] };
     const res = mutateAndResolve(game.board, P, (nb, m) => {
@@ -1530,8 +1532,8 @@ function previewInner(p) {
     if (game.history.has(boardKey(res.board))) return { bad: "同じ盤面に戻るので打てない（コウ）", pts: empt };
     return { pts: empt, placed: empt, res, rem: remaining3(res.board), dodaiAt: p };
   }
-  if (!game.single && def.action === "kumotsu") return { bad: "仕切り直し石は置かない。「使う」を押す", pts: [] };
-  if (!game.single && def.effect === "sandan") {
+  if (def.action === "kumotsu") return { bad: "仕切り直し石は置かない。「使う」を押す", pts: [] };
+  if (def.effect === "sandan") {
     const area = [];
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
       const rr = r + dr, cc = c + dc;
@@ -1543,14 +1545,14 @@ function previewInner(p) {
     return { pts: [], sandan: area, center: p };
   }
   let pts, skip = [];
-  if (!game.single && card.key === "shirokuro") {
+  if (card.key === "shirokuro") {
     // 白黒二子石：押した点に黒、回転で選んだ向き（上・右・下・左）の隣に白
     const q = step(p, game.oi % 4);
     if (q < 0) return { bad: "盤からはみ出す", pts: [p] };
     pts = [p, q];
     const occ = pts.filter(x => game.board.cells[x] !== EMPTY);
     if (occ.length) return { bad: "石が重なる", pts, occ };
-  } else if (card.key === "tsumi" && !game.single) {
+  } else if (card.key === "tsumi") {
     // 積み石：石がある点と盤の外は飛ばして、置ける点にだけ置く
     const o = orients(key).all[game.oi];
     for (const [dr, dc] of o.cells) {
@@ -1563,14 +1565,23 @@ function previewInner(p) {
   } else {
     pts = pointsFor(n, key, game.oi, r, c);
     if (!pts) return { bad: "盤からはみ出す", pts: [] };
-    const occ = pts.filter(q => game.board.cells[q] !== EMPTY);
-    if (occ.length) return { bad: "石が重なる", pts, occ };
+    if (game.kasane) {
+      // 重ね置き：自分の石と重なる点は飛ばして、空いている点にだけ置く。相手の石とは重ねられない
+      const opp = pts.filter(q => game.board.cells[q] !== EMPTY && game.board.cells[q] !== P);
+      if (opp.length) return { bad: "相手の石と重なる（重ね置きは自分の石とだけ重ねられる）", pts, occ: opp };
+      skip = pts.filter(q => game.board.cells[q] === P);
+      pts = pts.filter(q => game.board.cells[q] === EMPTY);
+      if (!pts.length) return { bad: "置ける点がない", pts: [], skip };
+    } else {
+      const occ = pts.filter(q => game.board.cells[q] !== EMPTY);
+      if (occ.length) return { bad: "石が重なる", pts, occ };
+    }
   }
-  if (game.single && game.reserve <= 0) return { bad: "予備の石がないので「1つだけ」は使えない（普通の石を2回打つと1つ貯まる）", pts };
-  if (!game.single && CARDS[card.key].needNormal && !game.hand.some((h, i) => i !== game.sel && h.key === "normal"))
+  if (game.kasane && game.reserve <= 0) return { bad: "気合がないので「重ね置き」は使えない（普通の石を2回打つと1つ貯まる）", pts };
+  if (CARDS[card.key].needNormal && !game.hand.some((h, i) => i !== game.sel && h.key === "normal"))
     return { bad: "手札に普通の石がないと使えない", pts };
   // 盤を書き換える効果（跳ね石・オセロ・寝返り石・入れ替え石・染め石）
-  const eff = game.single ? null : def.effect;
+  const eff = def.effect;
   if (eff === "mixed") {
     const cols = mixedColors(card.key, pts);
     const mine = pts.filter((q, i) => cols[i] === P);
@@ -1620,7 +1631,7 @@ function previewInner(p) {
     return { pts, placed, res, rem: remaining3(res.board), skip, ...info };
   }
   // 取られない石は、置いた瞬間から守られている（囲まれた点に置いても残る）
-  const res = placeStones(game.board, P, pts, game.single ? game.meta : withGuards(card, pts));
+  const res = placeStones(game.board, P, pts, withGuards(card, pts));
   if (pts.every(q => res.lost.includes(q))) return { bad: "置いてもすぐ取られるので打てない（自殺手）", pts };
   if (game.history.has(boardKey(res.board))) return { bad: "同じ盤面に戻るので打てない（コウ）", pts };
   return { pts, placed: pts, res, rem: remaining3(res.board), skip };
@@ -1633,6 +1644,17 @@ function canPlaceAnywhere(card) {
   if (def.action === "kinshi") { const b = cpuBan(); return game.board.cells.some((v, q) => v === EMPTY && !b.has(q)); }
   if (def.action === "ayumi") return game.board.cells.some((v, p) => v === P && game.board.cells.some((w, q) => w === EMPTY && sameLine(p, q)));
   return placementsIn(game.board, shapeOfCard(card), null).length > 0;
+}
+// 重ね置きなら置ける形があるか（盤の中に収まり、相手の石と重ならず、空いている点が1つはある。石の有無だけで見る）
+function canKasaneAnywhere(card) {
+  if (kasaneBlock(card)) return false;
+  const key = shapeOfCard(card), n = game.n, nOi = key === "taisho" ? 1 : orients(key).all.length;
+  for (let oi = 0; oi < nOi; oi++) for (let p = 0; p < n * n; p++) {
+    const pts = pointsFor(n, key, oi, Math.floor(p / n), p % n);
+    if (!pts || pts.some(q => game.board.cells[q] !== EMPTY && game.board.cells[q] !== P)) continue;
+    if (pts.some(q => game.board.cells[q] === EMPTY)) return true;
+  }
+  return false;
 }
 function playerPlace() {
   if (game.busy || game.over || game.cursor < 0) return;
@@ -1651,7 +1673,7 @@ function playerPlace() {
   const card = game.hand[game.sel], def = CARDS[card.key];
   game.hand.splice(game.sel, 1);
   let note = "";
-  if (!game.single && def.needNormal) {
+  if (def.needNormal) {
     const i = game.hand.findIndex(h => h.key === "normal");
     game.exile.push(game.hand.splice(i, 1)[0]);
     note += "普通の石1枚を生贄にした。";
@@ -1664,22 +1686,21 @@ function playerPlace() {
     if (i >= 0) { game.exile.push(from.splice(i, 1)[0]); note += from === game.hand ? "手札の普通の石を1枚除外した。" : "普通の石を1枚除外した。"; }
   }
   if (card.key === "seicho") game.uses[card.id] = (game.uses[card.id] || 0) + 1;
-  { const lk = card.key + (game.single ? "(1つだけ)" : ""); game.log.used[lk] = (game.log.used[lk] || 0) + 1; if (game.single) game.log.res_used++; }
-  if (game.single) { game.reserve--; note += "予備の石を1つ使った。"; }
+  { const lk = card.key + (game.kasane ? "(重ね置き)" : ""); game.log.used[lk] = (game.log.used[lk] || 0) + 1; if (game.kasane) game.log.res_used++; }
+  if (game.kasane) { game.reserve--; note += "気合を1つ使って、重ね置きした。"; }
   else if (card.key === "normal" && game.reserve < RESERVE_MAX) {
     game.reserveStep++;
     if (game.reserveStep >= RESERVE_STEP) { game.reserveStep = 0; game.reserve++; note += `${resInfo().name}が1つ貯まった。`; }
   }
-  if (def.exile && (!game.single || card.key === "migawari" || def.effect === "perm")) game.exile.push(card); else game.discard.push(card);
+  if (def.exile) game.exile.push(card); else game.discard.push(card);
   game.animUse = { id: card.id, pts: (pv.placed || pv.pts || []).slice() };
   applyPlace(P, pv.placed || pv.pts, pv.res);
   note += handleEvents(pv.res.events, P);
-  if (!game.single) note += applyAcroEffect(card, pv);
-  if (!game.single) note += applyEffect(card, pv.pts, pv.res);
-  if (!game.single && card.plus && game.reserve < RESERVE_MAX) { game.reserve++; note += `＋：${resInfo().name}が1つ貯まった。`; }
+  note += applyAcroEffect(card, pv);
+  note += applyEffect(card, pv.pts, pv.res);
+  if (card.plus && game.reserve < RESERVE_MAX) { game.reserve++; note += `＋：${resInfo().name}が1つ貯まった。`; }
   game.msg = (pv.res.captured.length ? `石を${pv.res.captured.length}つ取った。` : "") + (pv.res.lost.length ? `自分の石が${pv.res.lost.length}つ取られた。` : "") + note;
-  const wasSingle = game.single;
-  if (game.cpu.trait === "mimic" && !wasSingle && card.key !== "normal") {
+  if (game.cpu.trait === "mimic" && card.key !== "normal") {
     const k = shapeOfCard(card);
     if (k !== "normal" && SHAPES[k]) {
       game.mimicKey = k; game.noRoom3 = false;
@@ -1689,29 +1710,29 @@ function playerPlace() {
       game.msg += ` 鏡写し：CPUの③が${SHAPE_NAME[k]}になった！`;
     }
   }
-  game.sel = -1; game.single = false; game.cursor = -1; game.oi = 0; game.descNote = ""; game.moveFrom = -1;
+  game.sel = -1; game.kasane = false; game.cursor = -1; game.oi = 0; game.descNote = ""; game.moveFrom = -1;
   // 連打石：続けて2か所目を置く（手数はまだ減らさない）
-  if (!wasSingle && def.effect === "rendan") {
+  if (def.effect === "rendan") {
     game.rendan = "rendan";
     if (game.board.cells.some((v, q) => v === EMPTY && !previewSimple(q).bad)) { game.msg += " 連打石：もう1か所に置く"; renderGame(); return; }
     game.rendan = false;
     game.msg += " 連打石：2か所目に置ける点がない。";
   }
   // 封じ石：③の範囲の中に置いたら、範囲の中にもう1つ
-  if (!wasSingle && def.effect === "fuji" && game.fujiExtra) {
+  if (def.effect === "fuji" && game.fujiExtra) {
     game.fujiExtra = false; game.rendan = "fuji";
     if (game.board.cells.some((v, q) => v === EMPTY && !previewSimple(q).bad)) { game.msg += " 封じ石：③の範囲の中に、もう1つ置ける"; renderGame(); return; }
     game.rendan = false;
     game.msg += " 封じ石：範囲の中にもう置ける点がない。";
   }
   // 予約石：続けて予約する点を選ぶ（手数はまだ減らさない）
-  if (!wasSingle && def.effect === "yoyaku" && game.board.cells[pv.placed[0]] === P) {
+  if (def.effect === "yoyaku" && game.board.cells[pv.placed[0]] === P) {
     game.rendan = "yoyaku";
     if (game.board.cells.some((v, q) => v === EMPTY && !previewSimple(q).bad)) { game.msg += " 予約石：予約する点（空き点）を押す"; renderGame(); return; }
     game.rendan = false;
     game.msg += " 予約石：予約できる点がない。";
   }
-  if (!(!wasSingle && (def.effect === "hayauchi" || def.action === "ayumi"))) game.actionsLeft--;
+  if (!(def.effect === "hayauchi" || def.action === "ayumi")) game.actionsLeft--;
   afterPlayer();
 }
 function rendanSecond() {
@@ -2672,7 +2693,7 @@ function renderGame(finalView) {
       if (pv.markX !== undefined) { const x = X(pv.markX % n), y = X(Math.floor(pv.markX / n)); svg += `<path d="M${x - 10} ${y - 10}l20 20M${x + 10} ${y - 10}l-20 20" class="xmark ${pv.bad ? "bad" : ""}"/>`; }
       if (pv.moveFrom !== undefined) svg += arrowSvg(X(pv.moveFrom % n), X(Math.floor(pv.moveFrom / n)), X(pv.pts[0] % n), X(Math.floor(pv.pts[0] / n)));
       if (pv.pick !== undefined) svg += `<circle cx="${X(pv.pick % n)}" cy="${X(Math.floor(pv.pick / n))}" r="${CELL * .5}" class="conv"/>`;
-      if (g.sel >= 0 && !g.single && (CARDS[g.hand[g.sel].key].effect === "nobi" || CARDS[g.hand[g.sel].key].dir) && pv.pts.length) {
+      if (g.sel >= 0 && (CARDS[g.hand[g.sel].key].effect === "nobi" || CARDS[g.hand[g.sel].key].dir) && pv.pts.length) {
         const p0 = pv.pts[0], [dr, dc] = [[-1, 0], [0, 1], [1, 0], [0, -1]][g.oi % 4];
         // 跳ねた先があればそこまで、なければ1マス半先まで矢印をのばす
         const len = pv.extra && pv.extra.length ? Math.max(Math.abs(pv.extra[0] % n - p0 % n), Math.abs(Math.floor(pv.extra[0] / n) - Math.floor(p0 / n))) - .45 : 1.6;
@@ -2687,7 +2708,7 @@ function renderGame(finalView) {
         const parts = [];
         if (pv.skip && pv.skip.length) parts.push(`積み石：${pv.pts.length}つ置く（${pv.skip.length}か所は飛ばす）`);
         if (pv.extra && pv.extra.length) parts.push("跳ねてもう1つ置く");
-        else if (g.sel >= 0 && !g.single && CARDS[g.hand[g.sel].key].effect === "hane") parts.push("矢印の向きに飛び越える相手の石がない（1つだけ置く）");
+        else if (g.sel >= 0 && CARDS[g.hand[g.sel].key].effect === "hane") parts.push("矢印の向きに飛び越える相手の石がない（1つだけ置く）");
         if (pv.conv && pv.conv.length) parts.push(CARDS[g.hand[g.sel].key].effect === "irekae" ? "相手の石と入れ替える" : `自分の色に変わる石 ${pv.conv.length}`);
         if (pv.res.captured.length) parts.push(`取れる石 ${pv.res.captured.length}`);
         if (pv.res.lost.length) parts.push(`取られる自分の石 ${pv.res.lost.length}`);
@@ -2703,15 +2724,15 @@ function renderGame(finalView) {
   const prevHand = captureHand();
   $("#g-hand").innerHTML = `<div class="hinfo"><button class="pile draw" id="pile-draw" title="山（デッキ全体も見られる）"><i></i>山<b>${g.draw.length}</b></button><span class="left">${left}</span><span class="rsv" title="${resInfo().name}：${resInfo().tip}。普通の石を${RESERVE_STEP}回打つと1つ貯まる（上限${RESERVE_MAX}）">${resInfo().short} ${"<i class=on></i>".repeat(g.reserve)}${g.reserve < RESERVE_MAX ? `<i class="half${g.reserveStep ? " on1" : ""}"></i>` : ""}${"<i></i>".repeat(Math.max(0, RESERVE_MAX - g.reserve - 1))}</span><span class="hmax">手札${g.hand.length}/${HAND_MAX}</span><button class="pile" id="pile-disc" title="捨て札を見る"><i></i>捨<b>${g.discard.length}</b></button><button class="pile ex" id="pile-ex" title="除外を見る"><i></i>除<b>${g.exile.length}</b></button></div>
     <div class="cards ${g.hand.length > 5 ? "many" : ""}" style="grid-template-columns:repeat(${Math.max(5, g.hand.length)},minmax(0,1fr))">${g.hand.map((c, i) => {
-      const def = CARDS[c.key], ok = canPlaceAnywhere(c), dead = !ok && (!isMason() || g.reserve <= 0 || shapeOfCard(c) === "normal");
+      const def = CARDS[c.key], ok = canPlaceAnywhere(c), dead = !ok && (!isMason() || g.reserve <= 0 || !canKasaneAnywhere(c));
       const shapeKey = i === g.sel ? curKey() : shapeOfCard(c);
       return `<button class="card ${i === g.sel ? "sel" : ""} ${def.rar ? "sp" : ""} ${ok ? "" : dead ? "cant dead" : "cant"}" data-i="${i}" data-id="${c.id}" ${g.busy || g.over ? "disabled" : ""}>
-        <span class="k">${i + 1}</span>${def.effect === "mixed" && !(i === g.sel && g.single) ? mixedSvg(c.key, i === g.sel ? g.oi : 1) : i === g.sel ? orientSvg(shapeKey) : shapeSvg(shapeKey, 40)}<b>${def.name}${c.plus ? "＋" : ""}${c.key === "tsumi" ? `<small>（${["1つ", "二子", "団子"][Math.min(g.tsumi, 2)]}）</small>` : ""}${c.key === "kagami" ? `<small>（${(SHAPE_NAME[shapeOfCard(c)] || "普通の石").replace("石", "")}）</small>` : ""}${(def.effect === "nobi" || def.dir) && i === g.sel && !g.single ? `<small>${"↑→↓←"[g.oi % 4]}</small>` : ""}</b>${ok ? "" : dead ? `<small>${def.shape === "normal" ? "置けない" : "使えない"}</small>` : "<small>1つだけ可</small>"}</button>`;
+        <span class="k">${i + 1}</span>${def.effect === "mixed" ? mixedSvg(c.key, i === g.sel ? g.oi : 1) : i === g.sel ? orientSvg(shapeKey) : shapeSvg(shapeKey, 40)}<b>${def.name}${c.plus ? "＋" : ""}${c.key === "tsumi" ? `<small>（${["1つ", "二子", "団子"][Math.min(g.tsumi, 2)]}）</small>` : ""}${c.key === "kagami" ? `<small>（${(SHAPE_NAME[shapeOfCard(c)] || "普通の石").replace("石", "")}）</small>` : ""}${(def.effect === "nobi" || def.dir) && i === g.sel ? `<small>${"↑→↓←"[g.oi % 4]}</small>` : ""}</b>${ok ? "" : dead ? `<small>${def.shape === "normal" ? "置けない" : "使えない"}</small>` : "<small>重ね置き可</small>"}</button>`;
     }).join("") || `<p class="empty">手札なし</p>`}</div>`;
   animateHand(prevHand);
   const dis = g.busy || g.over ? "disabled" : "";
   $("#g-btns").innerHTML = g.over ? `<button class="main" id="b-next">次へ</button>` :
-    `<button id="b-rot" ${dis}>回転<i class="kh"> R</i></button><button id="b-flip" ${dis}>反転<i class="kh"> F</i></button><button id="b-single" class="${g.single ? "on" : ""}" title="${resInfo().tip}" ${dis || g.rendan || (g.reserve <= 0 && !g.single) ? "disabled" : ""}>${resInfo().btn}<i class="kh"> Q</i></button><button id="b-pass" ${dis}>パス<i class="kh"> P</i></button>${g.sel >= 0 && !g.single && CARDS[g.hand[g.sel].key].action === "kumotsu" ? `<button id="b-place" class="main" ${dis}>使う</button>` : `<button id="b-place" class="main" ${dis || g.cursor < 0 || (g.sel < 0 && !g.rendan) ? "disabled" : ""}>置く</button>`}`;
+    `<button id="b-rot" ${dis}>回転<i class="kh"> R</i></button><button id="b-flip" ${dis}>反転<i class="kh"> F</i></button><button id="b-single" class="${g.kasane ? "on" : ""}" title="${resInfo().tip}" ${dis || g.rendan || (g.reserve <= 0 && !g.kasane) ? "disabled" : ""}>${resInfo().btn}<i class="kh"> Q</i></button><button id="b-pass" ${dis}>パス<i class="kh"> P</i></button>${g.sel >= 0 && CARDS[g.hand[g.sel].key].action === "kumotsu" ? `<button id="b-place" class="main" ${dis}>使う</button>` : `<button id="b-place" class="main" ${dis || g.cursor < 0 || (g.sel < 0 && !g.rendan) ? "disabled" : ""}>置く</button>`}`;
   $("#g-msg").innerHTML = `<p class="mdesc">${descLine()}</p><p class="mstat">${info || g.msg || ""}</p>`;
   fitDesc();
   bindGame();
@@ -2779,9 +2800,9 @@ function metaDesc(rec) {
 }
 function cardDesc(card, sel) {
   const def = CARDS[card.key];
-  if (card.plus && !(sel && game.single)) return `<b>${def.name}＋</b>：${def.short}。${PLUS_NOTE_OF().replace("＋：", "")}`;
-  const single = sel && game.single ? "（1つだけ：普通の石として打つ。予備の石を1つ使う）" : "";
-  return `<b>${def.name}</b>：${single || def.short}`;
+  const kas = sel && game.kasane ? "（重ね置き：自分の石と重なる点は飛ばして置く。気合を1つ使う）" : "";
+  if (card.plus) return `<b>${def.name}＋</b>：${def.short}。${PLUS_NOTE_OF().replace("＋：", "")}${kas}`;
+  return `<b>${def.name}</b>：${def.short}${kas}`;
 }
 function cpuSlotDesc(i) {
   const s = slotAt(i), name = slotName(s);
@@ -2841,17 +2862,30 @@ function selectCard(i) {
   if (game.busy || game.over || i >= game.hand.length || game.rendan) return;
   game.moveFrom = -1;
   game.descNote = "";
-  if (game.sel === i) rotate(); else { game.sel = i; game.oi = 0; game.single = false; game.cursor = -1; } // 別の石を選んだら仮置きを外す
+  if (game.sel === i) rotate(); else { game.sel = i; game.oi = 0; game.kasane = false; game.cursor = -1; } // 別の石を選んだら仮置きを外す
   renderGame();
 }
-function toggleSingle() {
+// 石工の重ね置きに使えない石なら、その理由（使えるなら ""）。2026-12-17 作者の判断
+function kasaneBlock(card) {
+  const def = CARDS[card.key];
+  if (def.action) return "置かない石は重ね置きできない";
+  if (card.key === "tsumi" || def.effect === "sandan") return "積み石・散弾石は重ね置きできない";
+  if (def.effect === "mixed" || card.key === "shirokuro") return "白と黒の混ざった石は重ね置きできない";
+  if (shapeOfCard(card) === "normal") return "この石は今は1つ置く石";
+  return "";
+}
+// 貯めるもののボタン（Q）：石工は重ね置き、軽業師は持ち替え、策士は策
+function pressGauge() {
   if (game.busy || game.over || game.rendan) return;
   if (run.chara.key === "acro") return useSwap();
   if (run.chara.key === "tact") return useSaku();
   if (game.sel < 0) { game.msg = "先に手札を選ぶ"; return renderGame(); }
-  if (shapeOfCard(game.hand[game.sel]) === "normal") { game.msg = "この石は今は1つ置く石"; return renderGame(); }
-  if (!game.single && game.reserve <= 0) { game.msg = "予備の石がない（普通の石を2回打つと1つ貯まる）"; return renderGame(); }
-  game.single = !game.single; game.oi = 0; renderGame();
+  if (!game.kasane) {
+    const why = kasaneBlock(game.hand[game.sel]);
+    if (why) { game.msg = why; return renderGame(); }
+    if (game.reserve <= 0) { game.msg = "気合がない（普通の石を2回打つと1つ貯まる）"; return renderGame(); }
+  }
+  game.kasane = !game.kasane; renderGame();
 }
 // 軽業師：持ち替え（選んだ手札を捨てて1枚引く。手数は使わない）
 function useSwap() {
@@ -2916,9 +2950,9 @@ function bindGame() {
   if (game.over) { $("#b-next").onclick = goNext; return; }
   $("#b-rot").onclick = () => { if (game.sel >= 0) { rotate(); renderGame(); } };
   $("#b-flip").onclick = () => { if (game.sel >= 0) { flip(); renderGame(); } };
-  $("#b-single").onclick = toggleSingle;
+  $("#b-single").onclick = pressGauge;
   $("#b-pass").onclick = playerPass;
-  $("#b-place").onclick = () => (game.sel >= 0 && !game.single && CARDS[game.hand[game.sel].key].action === "kumotsu" ? useKumotsu() : playerPlace());
+  $("#b-place").onclick = () => (game.sel >= 0 && CARDS[game.hand[game.sel].key].action === "kumotsu" ? useKumotsu() : playerPlace());
   const svg = $("#board");
   svg.onpointermove = e => {
     if (e.pointerType !== "mouse") return;
@@ -2965,7 +2999,7 @@ document.addEventListener("keydown", e => {
   if (k >= "1" && k <= String(HAND_MAX)) selectCard(+k - 1);
   else if (k === "r" && game.sel >= 0) { rotate(); renderGame(); }
   else if (k === "f" && game.sel >= 0) { flip(); renderGame(); }
-  else if (k === "q") toggleSingle();
+  else if (k === "q") pressGauge();
   else if (k === "p") playerPass();
   else if (k === "enter") playerPlace();
   else if (e.key === "W" && e.shiftKey && !game.over) finishBattle(false, true); // 試作用: その対局を勝ちにする

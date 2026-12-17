@@ -65,7 +65,7 @@ namespace GoRogue.Game
                 return null;
             }
 
-            return Single ? "normal" : ShapeOfCard(Hand[Sel]);
+            return ShapeOfCard(Hand[Sel]);
         }
 
         int[] MixedColors(string key, int[] pts)
@@ -232,13 +232,23 @@ namespace GoRogue.Game
             int r = p / N, c = p % N;
             var card = Hand[Sel];
             var def = card.Def;
-            if (!Single && def.Action == "ayumi")
+            // 石工の重ね置き：使えない石（2026-12-17）
+            if (Kasane)
+            {
+                string why = KasaneBlock(card);
+                if (why != "")
+                {
+                    return MovePreview.Fail(why);
+                }
+            }
+
+            if (def.Action == "ayumi")
             {
                 return PreviewMove(p);
             }
 
             // 崩し石：自分の石を1つ取り除く（取られた扱いにはしない）
-            if (!Single && def.Action == "kuzushi")
+            if (def.Action == "kuzushi")
             {
                 if (Board[p] != Colors.P)
                 {
@@ -260,7 +270,7 @@ namespace GoRogue.Game
             }
 
             // 立入禁止石：空き点を1つ、この局の間 CPU が置けない点にする
-            if (!Single && def.Action == "kinshi")
+            if (def.Action == "kinshi")
             {
                 if (Board[p] != Colors.Empty)
                 {
@@ -277,7 +287,7 @@ namespace GoRogue.Game
             }
 
             // 土台石に普通の石を重ねる：上下左右の空き点すべてに置く
-            if (card.Key == "normal" && !Single && Board[p] == Colors.P && Meta.Get(p) != null && Meta.Get(p).Dodai)
+            if (card.Key == "normal" && Board[p] == Colors.P && Meta.Get(p) != null && Meta.Get(p).Dodai)
             {
                 var pban = PBan();
                 var empt = Neighbors(p).Where(q => Board[q] == Colors.Empty && !pban.Contains(q)).ToArray();
@@ -316,12 +326,12 @@ namespace GoRogue.Game
                 return new MovePreview { Pts = empt, Placed = empt, Res = res, Rem = Remaining3(res.Board), DodaiAt = p };
             }
 
-            if (!Single && def.Action == "kumotsu")
+            if (def.Action == "kumotsu")
             {
                 return MovePreview.Fail("仕切り直し石は置かない。「使う」を押す");
             }
 
-            if (!Single && def.Effect == "sandan")
+            if (def.Effect == "sandan")
             {
                 var area = new List<int>();
                 for (int dr = -1; dr <= 1; dr++)
@@ -352,7 +362,7 @@ namespace GoRogue.Game
 
             int[] pts;
             var skip = new List<int>();
-            if (!Single && card.Key == "shirokuro")
+            if (card.Key == "shirokuro")
             {
                 // 白黒二子石：押した点に黒、回転で選んだ向き（上・右・下・左）の隣に白
                 int q = Step(p, Oi % 4);
@@ -368,7 +378,7 @@ namespace GoRogue.Game
                     return MovePreview.Fail("石が重なる", pts, occ);
                 }
             }
-            else if (card.Key == "tsumi" && !Single)
+            else if (card.Key == "tsumi")
             {
                 // 積み石：石がある点と盤の外は飛ばして、置ける点にだけ置く
                 var o = Shapes.Orients(key).All[Oi];
@@ -407,25 +417,44 @@ namespace GoRogue.Game
                     return MovePreview.Fail("盤からはみ出す");
                 }
 
-                var occ = pts.Where(q => Board[q] != Colors.Empty).ToArray();
-                if (occ.Length > 0)
+                if (Kasane)
                 {
-                    return MovePreview.Fail("石が重なる", pts, occ);
+                    // 重ね置き：自分の石と重なる点は飛ばして、空いている点にだけ置く。相手の石とは重ねられない
+                    var opp = pts.Where(q => Board[q] != Colors.Empty && Board[q] != Colors.P).ToArray();
+                    if (opp.Length > 0)
+                    {
+                        return MovePreview.Fail("相手の石と重なる（重ね置きは自分の石とだけ重ねられる）", pts, opp);
+                    }
+
+                    skip.AddRange(pts.Where(q => Board[q] == Colors.P));
+                    pts = pts.Where(q => Board[q] == Colors.Empty).ToArray();
+                    if (pts.Length == 0)
+                    {
+                        return MovePreview.Fail("置ける点がない", Array.Empty<int>(), null, skip.ToArray());
+                    }
+                }
+                else
+                {
+                    var occ = pts.Where(q => Board[q] != Colors.Empty).ToArray();
+                    if (occ.Length > 0)
+                    {
+                        return MovePreview.Fail("石が重なる", pts, occ);
+                    }
                 }
             }
 
-            if (Single && Reserve <= 0)
+            if (Kasane && Reserve <= 0)
             {
-                return MovePreview.Fail("予備の石がないので「1つだけ」は使えない（普通の石を2回打つと1つ貯まる）", pts);
+                return MovePreview.Fail("気合がないので「重ね置き」は使えない（普通の石を2回打つと1つ貯まる）", pts);
             }
 
-            if (!Single && def.NeedNormal && !Hand.Where((h, i) => i != Sel && h.Key == "normal").Any())
+            if (def.NeedNormal && !Hand.Where((h, i) => i != Sel && h.Key == "normal").Any())
             {
                 return MovePreview.Fail("手札に普通の石がないと使えない", pts);
             }
 
             // 盤を書き換える効果（跳ね石・オセロ・寝返り石・入れ替え石・染め石）
-            string eff = Single ? null : def.Effect;
+            string eff = def.Effect;
             if (eff == "mixed")
             {
                 var cols = MixedColors(card.Key, pts);
@@ -564,7 +593,7 @@ namespace GoRogue.Game
 
             // 取られない石は、置いた瞬間から守られている（囲まれた点に置いても残る）
             {
-                var res = Capture.PlaceStones(Board, Colors.P, pts, Single ? Meta : WithGuards(card, pts));
+                var res = Capture.PlaceStones(Board, Colors.P, pts, WithGuards(card, pts));
                 if (pts.All(q => res.Lost.Contains(q)))
                 {
                     return MovePreview.Fail("置いてもすぐ取られるので打てない（自殺手）", pts);

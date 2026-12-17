@@ -16,7 +16,7 @@ namespace GoRogue.Game
     ///
     /// 縦長の区画（上から）: 見出し、CPU の帯（名前・①②③・コミ）、得点の行、盤、手札、ボタン、メッセージ。
     /// 操作: 手札を押して選ぶ（もう一度押すと回転）。マウスは盤の上で予告が出て、クリックで置く。タッチは同じ点をもう一度タップか「置く」。
-    /// キー: 1〜7 手札、R 回転、F 反転、Q ゲージ（1つだけ／持ち替え／策）、P パス、Enter 置く、Esc 閉じる
+    /// キー: 1〜7 手札、R 回転、F 反転、Q ゲージ（重ね置き／持ち替え／策）、P パス、Enter 置く、Esc 閉じる
     /// </summary>
     public sealed partial class GameController : MonoBehaviour
     {
@@ -529,7 +529,7 @@ namespace GoRogue.Game
             }
             else
             {
-                _m.ToggleSingle();
+                _m.ToggleKasane();
             }
 
             Refresh();
@@ -680,7 +680,7 @@ namespace GoRogue.Game
                 {
                     var c = m.Hand[i];
                     string block = m.CardBlock(c);
-                    _tiles[i].Set(c, m.ShapeOfCard(c), i == m.Sel, block == "" || block == "1つだけ可", i == m.Sel && m.Single, i == m.Sel ? m.Oi : 0, m.CardSub(c, i == m.Sel), block);
+                    _tiles[i].Set(c, m.ShapeOfCard(c), i == m.Sel, block == "" || block == "重ね置き可", false, i == m.Sel ? m.Oi : 0, m.CardSub(c, i == m.Sel), block);
                     _tiles[i].Veil(_arriving.Contains(c.Id));
                 }
             }
@@ -691,13 +691,13 @@ namespace GoRogue.Game
             bool ready = Ready;
             int point = _touchPending >= 0 ? _touchPending : _hover;
             bool kumotsu = SelectedAction == "kumotsu" && m.Rendan == null;
-            string gauge = m.Chara == "acro" ? "持ち替え" : m.Chara == "tact" ? "策" : (m.Single ? "1つだけ中" : "1つだけ");
+            string gauge = m.Chara == "acro" ? "持ち替え" : m.Chara == "tact" ? "策" : (m.Kasane ? "重ね置き中" : "重ね置き");
             // 貯めるものの目盛りは手札の上の行に出し（試作と同じ）、ボタンは名前とキーだけにする
             _resText.text = m.ResLine(); // 目盛りの文字はロジック側（MatchText）で作る
             _gaugeButton.GetComponentInChildren<TextMeshProUGUI>().text = $"{gauge} <size=60%>Q</size>";
             _rotateButton.interactable = (ready && m.Sel >= 0) || _manualWaiting;
             _flipButton.interactable = ready && m.Sel >= 0;
-            _gaugeButton.interactable = ready && m.Rendan == null && (m.Reserve > 0 || m.Single);
+            _gaugeButton.interactable = ready && m.Rendan == null && (m.Reserve > 0 || m.Kasane);
             _passButton.interactable = (ready && m.Rendan == null) || _manualWaiting;
             _placeButton.GetComponentInChildren<TextMeshProUGUI>().text = m.Over ? "次へ <size=60%>Enter</size>" : kumotsu ? "使う <size=60%>Enter</size>" : "置く <size=60%>Enter</size>";
             _placeButton.interactable = (ready && (kumotsu || (point >= 0 && (m.Sel >= 0 || m.Rendan != null)))) || (m.Over && _summary != null) || (_manualWaiting && point >= 0);

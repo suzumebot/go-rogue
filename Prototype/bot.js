@@ -18,7 +18,7 @@
     const def = CARDS[card.key], g = game;
     let b = 0;
     if (g.range3 && !g.blocked3 && pv.rem === 0) b += 12 + (run.chara.key === "tact" ? 12 : 0);
-    if (g.single) return b - 6;
+    if (g.kasane) b -= 4; // 気合を使う分の損（重ね置きでも形の効果は出る）
     const e = def.effect;
     const inR = (pv.placed || pv.pts || []).some(q => g.range3 && inRange(g.n, g.range3, q));
     switch (e) {
@@ -47,9 +47,9 @@
     for (let i = 0; i < g.hand.length; i++) {
       const card = g.hand[i], def = CARDS[card.key];
       const singles = [false];
-      if (run.chara.key === "mason" && g.reserve > 0 && card.key !== "normal") singles.push(true);
+      if (run.chara.key === "mason" && g.reserve > 0 && !kasaneBlock(card)) singles.push(true); // 重ね置き
       for (const single of singles) {
-        g.sel = i; g.single = single; g.moveFrom = -1;
+        g.sel = i; g.kasane = single; g.moveFrom = -1;
         if (!single && def.action === "kumotsu") { if (g.hand.length < 2) continue; out.push({ i, single, kumotsu: true, v: val(g.board) + 4 }); continue; }
         if (!single && def.action === "ayumi") {
           for (let a = 0; a < n * n; a++) if (g.board.cells[a] === P) for (const p of neighbors(a)) {
@@ -58,10 +58,10 @@
           }
           g.moveFrom = -1; continue;
         }
-        const key = single ? "normal" : shapeOfCard(card);
+        const key = shapeOfCard(card);
         let nOi = SHAPES[key] ? orients(key).all.length : 1;
-        if (!single && (def.dir || card.key === "shirokuro")) nOi = 4;
-        if (!single && def.effect === "mixed") nOi = Math.max(nOi, 2);
+        if (def.dir || card.key === "shirokuro") nOi = 4;
+        if (def.effect === "mixed") nOi = Math.max(nOi, 2);
         for (let oi = 0; oi < nOi; oi++) {
           g.oi = oi;
           for (let p = 0; p < n * n; p++) {
@@ -79,7 +79,7 @@
         }
       }
     }
-    g.sel = -1; g.single = false; g.oi = 0; g.moveFrom = -1;
+    g.sel = -1; g.kasane = false; g.oi = 0; g.moveFrom = -1;
     return out;
   }
   function useTools() {
@@ -124,9 +124,9 @@
       g.sel = i; USED["(パス)"] = (USED["(パス)"] || 0) + 1; playerPass(); return;
     }
     const card = g.hand[best.i];
-    const k = best.single ? card.key + "(1つだけ)" : card.key;
+    const k = best.single ? card.key + "(重ね置き)" : card.key;
     USED[k] = (USED[k] || 0) + 1;
-    g.sel = best.i; g.single = best.single; g.oi = best.oi || 0; g.cursor = best.p; g.moveFrom = best.a !== undefined ? best.a : -1;
+    g.sel = best.i; g.kasane = best.single; g.oi = best.oi || 0; g.cursor = best.p; g.moveFrom = best.a !== undefined ? best.a : -1;
     if (best.kumotsu) { useKumotsu(); return; }
     playerPlace();
     if (g.sel === best.i && !g.rendan && g.moveFrom < 0) BL.add(best.i + ":" + best.p + ":" + best.oi + ":" + best.single); // 置けなかった手は、この手のあいだ候補から外す

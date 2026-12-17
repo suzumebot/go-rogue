@@ -15,7 +15,7 @@ const T = (() => {
       if (cursed.length) game.board.cursed = new Set(cursed.map(pt));
       game.history.add(boardKey(game.board));
       game.hand = hand.map((key, i) => ({ id: 9000 + i, key }));
-      Object.assign(game, { sel: 0, single: false, oi: 0, actionsLeft: 3, busy: false, over: false, rendan: false,
+      Object.assign(game, { sel: 0, kasane: false, oi: 0, actionsLeft: 3, busy: false, over: false, rendan: false,
         moveFrom: -1, keepN: 0, kept: [], msg: "", nerfNext: false, hijack: false, sealed: false, range3: null, range3V: null, blocked3: false }, extra);
     },
     // 手札の i 番目（既定0）の石を p に置く。oi は回転の向き

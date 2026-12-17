@@ -28,7 +28,7 @@ namespace GoRogue.Game
             {
                 Sel = i;
                 Oi = 0;
-                Single = false;
+                Kasane = false;
                 Cursor = -1;
             }
         }
@@ -89,7 +89,7 @@ namespace GoRogue.Game
             var def = card.Def;
             Hand.RemoveAt(Sel);
             string note = "";
-            if (!Single && def.NeedNormal)
+            if (def.NeedNormal)
             {
                 int i = Hand.FindIndex(h => h.Key == "normal");
                 Exile.Add(Hand[i]);
@@ -127,18 +127,18 @@ namespace GoRogue.Game
                 Uses[card.Id] = (Uses.TryGetValue(card.Id, out var u) ? u : 0) + 1;
             }
 
-            // プレイ記録：使った石（1つだけで打ったものは別に数える）
-            string usedKey = card.Key + (Single ? "(1つだけ)" : "");
+            // プレイ記録：使った石（重ね置きで打ったものは別に数える）
+            string usedKey = card.Key + (Kasane ? "(重ね置き)" : "");
             LogUsed[usedKey] = (LogUsed.TryGetValue(usedKey, out var used) ? used : 0) + 1;
-            if (Single)
+            if (Kasane)
             {
                 LogResUsed++;
             }
 
-            if (Single)
+            if (Kasane)
             {
                 Reserve--;
-                note += "予備の石を1つ使った。";
+                note += "気合を1つ使って、重ね置きした。";
             }
             else if (card.Key == "normal" && Reserve < ReserveMax)
             {
@@ -151,7 +151,7 @@ namespace GoRogue.Game
                 }
             }
 
-            if (def.Exile && (!Single || card.Key == "migawari" || def.Effect == "perm"))
+            if (def.Exile)
             {
                 Exile.Add(card);
             }
@@ -164,25 +164,17 @@ namespace GoRogue.Game
             AnimUsePts = pv.Placed ?? pv.Pts;
             ApplyPlace(Colors.P, pv.Placed ?? pv.Pts, pv.Res);
             note += HandleEvents(pv.Res.Events, Colors.P);
-            if (!Single)
-            {
-                note += ApplyAcroEffect(card, pv);
-            }
+            note += ApplyAcroEffect(card, pv);
+            note += ApplyEffect(card, pv.Pts, pv.Res);
 
-            if (!Single)
-            {
-                note += ApplyEffect(card, pv.Pts, pv.Res);
-            }
-
-            if (!Single && card.Plus && Reserve < ReserveMax)
+            if (card.Plus && Reserve < ReserveMax)
             {
                 Reserve++;
                 note += $"＋：{ResName}が1つ貯まった。";
             }
 
             Msg = (pv.Res.Captured.Count > 0 ? $"石を{pv.Res.Captured.Count}つ取った。" : "") + (pv.Res.Lost.Count > 0 ? $"自分の石が{pv.Res.Lost.Count}つ取られた。" : "") + note;
-            bool wasSingle = Single;
-            if (Cpu.Trait == "mimic" && !wasSingle && card.Key != "normal")
+            if (Cpu.Trait == "mimic" && card.Key != "normal")
             {
                 string k = ShapeOfCard(card);
                 if (k != Shapes.Normal && Shapes.Exists(k))
@@ -201,12 +193,12 @@ namespace GoRogue.Game
             }
 
             Sel = -1;
-            Single = false;
+            Kasane = false;
             Cursor = -1;
             Oi = 0;
             MoveFrom = -1;
             // 連打石：続けて2か所目を置く（手数はまだ減らさない）
-            if (!wasSingle && def.Effect == "rendan")
+            if (def.Effect == "rendan")
             {
                 Rendan = "rendan";
                 if (AnySimple())
@@ -220,7 +212,7 @@ namespace GoRogue.Game
             }
 
             // 封じ石：③の範囲の中に置いたら、範囲の中にもう1つ
-            if (!wasSingle && def.Effect == "fuji" && FujiExtra)
+            if (def.Effect == "fuji" && FujiExtra)
             {
                 FujiExtra = false;
                 Rendan = "fuji";
@@ -235,7 +227,7 @@ namespace GoRogue.Game
             }
 
             // 予約石：続けて予約する点を選ぶ（手数はまだ減らさない）
-            if (!wasSingle && def.Effect == "yoyaku" && Board[pv.Placed[0]] == Colors.P)
+            if (def.Effect == "yoyaku" && Board[pv.Placed[0]] == Colors.P)
             {
                 Rendan = "yoyaku";
                 if (AnySimple())
@@ -248,7 +240,7 @@ namespace GoRogue.Game
                 Msg += " 予約石：予約できる点がない。";
             }
 
-            if (!(!wasSingle && (def.Effect == "hayauchi" || def.Action == "ayumi")))
+            if (!(def.Effect == "hayauchi" || def.Action == "ayumi"))
             {
                 ActionsLeft--;
             }
@@ -517,7 +509,7 @@ namespace GoRogue.Game
 
         static int FloorDiv(int a, int b) => (int)Math.Floor((double)a / b);
 
-        /// <summary>置いた石に効果を付ける（形のまま置いたときだけ）</summary>
+        /// <summary>置いた石に効果を付ける</summary>
         string ApplyEffect(Card card, int[] pts, ResolveResult res)
         {
             var def = card.Def;
@@ -1256,7 +1248,7 @@ namespace GoRogue.Game
             };
         }
 
-        // ---- パス・持ち替え・策・1つだけ・仕切り直し
+        // ---- パス・持ち替え・策・重ね置き・仕切り直し
 
         /// <summary>パス（選んだ手札を捨てる）</summary>
         public void PlayerPass()
@@ -1288,8 +1280,65 @@ namespace GoRogue.Game
             AfterPlayer();
         }
 
-        /// <summary>石工：「1つだけ」の切り替え（特殊石を普通の石1つとして打つ）</summary>
-        public void ToggleSingle()
+        /// <summary>石工の重ね置きに使えない石なら、その理由（使えるなら ""）。試作の kasaneBlock（2026-12-17 作者の判断）</summary>
+        public string KasaneBlock(Card card)
+        {
+            var def = card.Def;
+            if (def.Action != null)
+            {
+                return "置かない石は重ね置きできない";
+            }
+
+            if (card.Key == "tsumi" || def.Effect == "sandan")
+            {
+                return "積み石・散弾石は重ね置きできない";
+            }
+
+            if (def.Effect == "mixed" || card.Key == "shirokuro")
+            {
+                return "白と黒の混ざった石は重ね置きできない";
+            }
+
+            if (ShapeOfCard(card) == Shapes.Normal)
+            {
+                return "この石は今は1つ置く石";
+            }
+
+            return "";
+        }
+
+        /// <summary>重ね置きなら置ける形があるか（盤の中に収まり、相手の石と重ならず、空いている点が1つはある。石の有無だけで見る）。試作の canKasaneAnywhere</summary>
+        public bool CanKasaneAnywhere(Card card)
+        {
+            if (KasaneBlock(card) != "")
+            {
+                return false;
+            }
+
+            string key = ShapeOfCard(card);
+            int nOi = key == "taisho" ? 1 : Shapes.Orients(key).All.Count;
+            for (int oi = 0; oi < nOi; oi++)
+            {
+                for (int p = 0; p < N * N; p++)
+                {
+                    var pts = Shapes.PointsFor(N, key, oi, p / N, p % N);
+                    if (pts == null || pts.Any(q => Board[q] != Colors.Empty && Board[q] != Colors.P))
+                    {
+                        continue;
+                    }
+
+                    if (pts.Any(q => Board[q] == Colors.Empty))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>石工：「重ね置き」の切り替え（試作の pressGauge の石工の分）</summary>
+        public void ToggleKasane()
         {
             if (Busy || Over || Rendan != null)
             {
@@ -1302,20 +1351,23 @@ namespace GoRogue.Game
                 return;
             }
 
-            if (ShapeOfCard(Hand[Sel]) == Shapes.Normal)
+            if (!Kasane)
             {
-                Msg = "この石は今は1つ置く石";
-                return;
+                string why = KasaneBlock(Hand[Sel]);
+                if (why != "")
+                {
+                    Msg = why;
+                    return;
+                }
+
+                if (Reserve <= 0)
+                {
+                    Msg = "気合がない（普通の石を2回打つと1つ貯まる）";
+                    return;
+                }
             }
 
-            if (!Single && Reserve <= 0)
-            {
-                Msg = "予備の石がない（普通の石を2回打つと1つ貯まる）";
-                return;
-            }
-
-            Single = !Single;
-            Oi = 0;
+            Kasane = !Kasane;
         }
 
         /// <summary>軽業師：持ち替え（選んだ手札を捨てて1枚引く。手数は使わない）</summary>
