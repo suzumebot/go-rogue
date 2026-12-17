@@ -264,13 +264,10 @@ namespace GoRogue.Game
             back = null;
             if (withShape)
             {
-                // 裏の模様: 朱の地に、少し明るい内側の枠（試作の斜めの縞の代わり）
-                back = UiKit.CreateImage("Back", rt, Theme.You);
+                // 裏の模様: 朱の斜めの縞（試作の .cback と同じ）
+                back = UiKit.CreateImage("Back", rt, Color.white, StripeSprite);
+                back.type = Image.Type.Tiled;
                 UiKit.Stretch(back.rectTransform);
-                var inner = UiKit.CreateImage("Inner", back.rectTransform, Color.Lerp(Theme.You, Color.white, 0.3f));
-                UiKit.Stretch(inner.rectTransform);
-                inner.rectTransform.offsetMin = new Vector2(10f * s, 10f * s);
-                inner.rectTransform.offsetMax = new Vector2(-10f * s, -10f * s);
                 back.gameObject.SetActive(false);
             }
 
@@ -439,9 +436,6 @@ namespace GoRogue.Game
                 var col = back.color;
                 float alpha = k < 0.5f ? 1f : k < 0.62f ? 1f - (k - 0.5f) / 0.12f : 0f;
                 back.color = new Color(col.r, col.g, col.b, alpha);
-                var inner = back.transform.GetChild(0).GetComponent<Image>();
-                var ic = inner.color;
-                inner.color = new Color(ic.r, ic.g, ic.b, alpha);
             }, () =>
             {
                 _arriving.Remove(c.Id);

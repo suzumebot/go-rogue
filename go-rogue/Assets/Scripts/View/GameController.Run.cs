@@ -23,13 +23,13 @@ namespace GoRogue.Game
             if (_run == null)
             {
                 _title.text = "囲碁ローグライト（仮）";
-                _hp.text = "";
+                SetHp(0, 0);
                 return;
             }
 
             string where = _run.AtBoss ? "ボス" : $"{_run.Floor + 1}階";
             _title.text = $"{_run.Chapter.Name}・{where}<size=70%>　{_run.Chara.Name}・{GameData.Diffs[_run.Diff].Name}</size>";
-            _hp.text = $"HP {_run.Hp}/{_run.MaxHp}";
+            SetHp(_run.Hp, _run.MaxHp); // 試作と同じく、HP の数だけの目盛り
         }
 
         // ---------------------------------------------------------------- タイトル
@@ -169,6 +169,7 @@ namespace GoRogue.Game
             bool bossNow = _run.AtBoss;
             Label(-380f, bossRow, "ボス");
             var bb = OverlayButton(60f, bossRow, 560f, 90f, boss.Name, () => EnterNode("boss"), bossNow);
+            Theme.Paint(bb, Theme.Cpu, Theme.Cpu, Color.white); // ボスのマスは藍（試作の .node.boss）
             bb.interactable = bossNow;
             y -= 110f;
             for (int f = ch.Floors.Count - 1; f >= 0; f--)
@@ -182,6 +183,10 @@ namespace GoRogue.Game
                     bool now = f == _run.Floor;
                     bool done = f < _run.Floor && _run.NodeDone.TryGetValue(f, out var d) && d == t;
                     var b = OverlayButton(opts.Count == 1 ? 60f : -85f + i * 290f, y, w, 90f, (done ? "✓ " : "") + GameData.NodeNames[t], () => EnterNode(t), now);
+                    if (t == "elite" && b.GetComponent<Outline>() is Outline eo)
+                    {
+                        eo.effectColor = Theme.Cpu; // 強敵のマスは藍の枠（試作の .node.elite）
+                    }
                     b.interactable = now;
                 }
 

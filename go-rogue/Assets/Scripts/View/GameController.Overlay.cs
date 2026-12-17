@@ -157,6 +157,7 @@ namespace GoRogue.Game
             desc.enableAutoSizing = true;
             desc.fontSizeMin = 14f;
             desc.fontSizeMax = 22f;
+            RarityFrame(b, def.Rar); // 上等・逸品・伝説は枠の色を変える（試作の .rcard）
             return b;
         }
 

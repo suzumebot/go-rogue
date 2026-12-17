@@ -241,6 +241,7 @@ namespace GoRogue.Game
         {
             var b = UiKit.CreateButton(name, _handBox, "", 24f, () => { if (InBattle && !OverlayOpen) { OpenDeckTabs(tab, null); } }, "se_button");
             UiKit.Place((RectTransform)b.transform, Center, new Vector2(x, y), new Vector2(116f, HandInfoHeight - 6f));
+            AddPileIcon(b, tab == 4); // 札を重ねた小さな印（除外は灰色）
             return b;
         }
 
