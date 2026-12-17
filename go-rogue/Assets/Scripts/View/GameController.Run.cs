@@ -15,7 +15,7 @@ namespace GoRogue.Game
     public sealed partial class GameController
     {
         private int _titleChara;
-        private int _titleDiff = 1;
+        private int _titleDiff; // 難易度の初期選択は「入門」（2026-12-17 作者の判断。試作と同じ）
         private int _titleCh;
 
         private void RefreshHeader()
