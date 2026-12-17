@@ -22,7 +22,7 @@ namespace GoRogue.Game
         {
             if (_run == null)
             {
-                _title.text = "囲碁ローグライト（仮）";
+                _title.text = "ローグラ囲碁";
                 SetHp(0, 0);
                 return;
             }
@@ -38,7 +38,7 @@ namespace GoRogue.Game
         {
             _run = null;
             RefreshHeader();
-            float y = BeginOverlay("囲碁ローグライト（仮）", 1000f, false);
+            float y = BeginOverlay("ローグラ囲碁", 1000f, false); // ゲームの名前（2026-12-17 作者の判断）
             Icons.TitleStones(_panel, new Vector2(0.5f, 1f), new Vector2(0f, y - 14f), 300f); // 題字の下に、黒と白の石の並び
             y -= 40f;
             y = OverlayText(y, "特殊な石を集めて、5路盤から11路盤へ。CPUの③の大技を止めながら勝ち進む。", 26f, 60f);
