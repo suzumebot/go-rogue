@@ -39,6 +39,8 @@ namespace GoRogue.Game
             _run = null;
             RefreshHeader();
             float y = BeginOverlay("囲碁ローグライト（仮）", 1000f, false);
+            Icons.TitleStones(_panel, new Vector2(0.5f, 1f), new Vector2(0f, y - 14f), 300f); // 題字の下に、黒と白の石の並び
+            y -= 40f;
             y = OverlayText(y, "特殊な石を集めて、5路盤から11路盤へ。CPUの③の大技を止めながら勝ち進む。", 26f, 60f);
             y = OverlayText(y, "難易度（囲碁としてのCPUの強さ）", 28f, 50f);
             for (int i = 0; i < GameData.Diffs.Count; i++)
@@ -172,7 +174,8 @@ namespace GoRogue.Game
             Label(-380f, bossRow, "ボス");
             var bb = OverlayButton(60f, bossRow, 560f, 90f, boss.Name, () => EnterNode("boss"), bossNow);
             Theme.Paint(bb, Theme.Cpu, Theme.Cpu, Color.white); // ボスのマスは藍（試作の .node.boss）
-            NodeIcon(bb, "boss");
+            Icons.Cpu(bb.transform, _run.CurBoss(), new Vector2(0f, 0.5f), new Vector2(46f, 0f), 64f); // ボスのマスには、その章のボスの紋
+            ShiftLabel(bb, 76f);
             bb.interactable = bossNow;
             y -= 110f;
             for (int f = ch.Floors.Count - 1; f >= 0; f--)

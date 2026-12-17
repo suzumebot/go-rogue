@@ -44,6 +44,9 @@ namespace GoRogue.Game
         private BoardView _board;
         private TextMeshProUGUI _title;
         private TextMeshProUGUI _cpuName;
+        private RectTransform _cpuCrest;   // CPU の紋（Icons.Cpu。相手が変わったら描き直す）
+        private string _cpuCrestKey;
+        private float _cpuCrestY;
         private readonly TextMeshProUGUI[] _slots = new TextMeshProUGUI[3];
         private readonly RectTransform[] _slotShapes = new RectTransform[3];
         private readonly List<Image>[] _slotDots = { new List<Image>(), new List<Image>(), new List<Image>() };
@@ -168,7 +171,8 @@ namespace GoRogue.Game
             Theme.Rounded(panel, Theme.PanelRadius);
             UiKit.Place(panel.rectTransform, Center, new Vector2(0f, cy), new Vector2(RefWidth - 20f, BarHeight - 8f));
             _cpuName = Theme.Text(_barBox, "CpuName", "", 32f, Theme.Cpu, TextAlignmentOptions.Left);
-            UiKit.Place(_cpuName.rectTransform, Center, new Vector2(-330f, cy + 30f), new Vector2(380f, 60f));
+            UiKit.Place(_cpuName.rectTransform, Center, new Vector2(-296f, cy + 30f), new Vector2(312f, 60f)); // 左に CPU の紋の分をあける
+            _cpuCrestY = cy + 30f;
             _slot3Status = Theme.Text(_barBox, "Slot3Status", "", 26f, Theme.Sub, TextAlignmentOptions.Left);
             UiKit.Place(_slot3Status.rectTransform, Center, new Vector2(-330f, cy - 30f), new Vector2(380f, 50f));
             for (int i = 0; i < 3; i++)
@@ -618,6 +622,16 @@ namespace GoRogue.Game
 
             // CPU の帯
             _cpuName.text = $"{m.Cpu.Name}<size=70%>（{m.Cpu.Kind}{(m.Phase2 ? "・第2形態" : "")}）</size>";
+            if (_cpuCrestKey != m.CpuKey)
+            {
+                if (_cpuCrest != null)
+                {
+                    Destroy(_cpuCrest.gameObject);
+                }
+
+                _cpuCrestKey = m.CpuKey;
+                _cpuCrest = Icons.Cpu(_barBox, m.CpuKey, new Vector2(0.5f, 0.5f), new Vector2(-484f, _cpuCrestY), 64f);
+            }
             for (int i = 0; i < 3; i++)
             {
                 var s = m.SlotAt(i);
