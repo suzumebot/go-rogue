@@ -14,7 +14,7 @@ Unity版に移る前の、ブラウザ試作のソースとテストです。「
 | `ui.js` | 画面と進行：対局の流れ、特殊石の効果、演出、マップ・報酬・修行場、プレイ記録の送信 |
 | `shell.html` | 画面の見た目（CSS）と土台のHTML |
 | `build.py` | 上の4つをつないで `index.html` を作る（`python3 build.py`） |
-| `tests/` | 石のテスト（119件）。`python3 tests/run.py` で動く。書き方は `tests/README.md` |
+| `tests/` | 石のテスト（126件）。`python3 tests/run.py` で動く。書き方は `tests/README.md` |
 | `bot.js` | 自動で対局する簡単なプレイヤー（バランスの見積もり用） |
 | `sim_exp.py` | 自動対局をたくさん回して、キャラ・石・ボスの勝率を見るスクリプト |
 | `gas_receiver.gs` | プレイ記録を受け取る Google Apps Script |

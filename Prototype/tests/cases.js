@@ -328,6 +328,71 @@ test("掃除石：山にも捨て札にもなければ、手札から除外す�
   T.ok(msg.includes("手札の普通の石を1枚除外した。"), "文：手札の普通の石を1枚除外した");
 });
 
+// ---- 石工の重ね置き（2026-12-18 にルールを変えたときに、作者の判断で足した） ----
+// 重ね置きでは、置く点から自分の石の点が外れるので、T.orient ではなく形の点で向きを探す
+const KAS = {
+  ori(key, p, pts) {
+    const r = Math.floor(T.pt(p) / game.n), c = T.pt(p) % game.n;
+    for (let oi = 0; oi < 8; oi++) { const q = pointsFor(game.n, key, oi, r, c); if (q && pts.every(x => q.includes(T.pt(x)))) return oi; }
+    return -1;
+  },
+  // 石工として動かす（試作のテストは軽業師で始まるので、終わったら戻す）
+  mason(f) { const prev = run.chara; run.chara = CHARACTERS.find(c => c.key === "mason"); try { f(); } finally { run.chara = prev; } },
+};
+test("重ね置き：自分の石と重なる点を飛ばして置ける", () => KAS.mason(() => {
+  T.setup({ cells: { "2,2": P }, hand: ["niko", "normal"], extra: { reserve: 1 } });
+  pressGauge(); T.ok(game.kasane, "Q で重ね置きの状態になる");
+  const oi = KAS.ori("niko", "2,1", ["2,1", "2,2"]); game.oi = oi;
+  const pv = preview(T.pt("2,1"));
+  T.eq(JSON.stringify(pv.pts), JSON.stringify([T.pt("2,1")]), "置くのは空いている点だけ");
+  T.eq(JSON.stringify(pv.skip), JSON.stringify([T.pt("2,2")]), "自分の石の点は飛ばす");
+  const msg = T.play("2,1", { oi });
+  T.eq(T.at("2,1"), P, "空いている点に置かれる"); T.eq(T.at("2,2"), P, "重なった自分の石はそのまま");
+  T.eq(game.reserve, 0, "気合を1つ使う"); T.ok(msg.includes("気合を1つ使って、重ね置きした。"), "置いたときの文");
+}));
+test("重ね置き：相手の石と重なると置けない", () => KAS.mason(() => {
+  T.setup({ cells: { "2,2": C }, hand: ["niko"], extra: { reserve: 1 } });
+  pressGauge(); game.oi = KAS.ori("niko", "2,1", ["2,1", "2,2"]);
+  const pv = preview(T.pt("2,1"));
+  T.ok(pv.bad && pv.bad.includes("相手の石と重なる"), "置けない理由が出る");
+  T.play("2,1", { oi: game.oi }); T.eq(T.at("2,1"), EMPTY, "置かれない"); T.eq(game.reserve, 1, "気合は減らない");
+}));
+test("重ね置き：形の点がすべて自分の石と重なると置けない", () => KAS.mason(() => {
+  T.setup({ cells: { "2,1": P, "2,2": P }, hand: ["niko"], extra: { reserve: 1 } });
+  pressGauge(); game.oi = KAS.ori("niko", "2,1", ["2,1", "2,2"]);
+  T.eq(preview(T.pt("2,1")).bad, "置ける点がない", "置けない理由が出る");
+}));
+test("重ね置き：盤からはみ出すようには置けない", () => KAS.mason(() => {
+  T.setup({ hand: ["dango"], extra: { reserve: 1 } });
+  pressGauge();
+  // 右下の隅を押すと、団子（2×2）は盤からはみ出す
+  const n = game.n, corner = `${n - 1},${n - 1}`;
+  game.oi = 0; T.ok(!pointsFor(n, "dango", 0, n - 1, n - 1), "右下の隅からははみ出す");
+  T.eq(preview(T.pt(corner)).bad, "盤からはみ出す", "置けない理由が出る");
+}));
+test("重ね置き：積み石・白黒の石・置かない石ではボタンが効かない", () => KAS.mason(() => {
+  T.setup({ hand: ["tsumi", "oreo", "shirokuro", "ayumi"], extra: { reserve: 3 } });
+  const want = ["積み石・散弾石は重ね置きできない", "白と黒の混ざった石は重ね置きできない", "白と黒の混ざった石は重ね置きできない", "置かない石は重ね置きできない"];
+  want.forEach((w, i) => { game.sel = i; game.kasane = false; game.msg = ""; pressGauge(); T.eq(game.kasane, false, `${i + 1}枚目：重ね置きにならない`); T.eq(game.msg, w, `${i + 1}枚目：理由`); });
+  T.eq(game.reserve, 3, "気合は減らない");
+}));
+test("重ね置き：重なった自分の石の効果（伸び石・蔓石・杭石）は残り続ける", () => KAS.mason(() => {
+  T.setup({ cells: { "2,2": P, "3,1": P, "3,2": P }, hand: ["dango"], extra: { reserve: 1 },
+    meta: { "2,2": { grow: { type: "nobi", dir: 1, tip: T.pt("2,2"), left: 4 } }, "3,1": { perm: true, label: "杭" }, "3,2": { grow: { type: "tsuru", tip: T.pt("3,2"), left: 4 } } } });
+  pressGauge(); const oi = KAS.ori("dango", "2,1", ["2,1", "2,2", "3,1", "3,2"]); T.ok(oi >= 0, "団子の向き");
+  T.play("2,1", { oi }); // 置いた手番の終わり（endPlayerTurn）まで進む
+  T.eq(T.at("2,1"), P, "空いている点だけ置かれる");
+  T.eq(T.meta("3,1").perm, true, "杭はそのまま");
+  T.eq(T.at("2,3"), P, "伸び石は、この手番の終わりにいつもどおり伸びる"); T.eq(T.meta("2,2").grow.left, 3, "伸び石の回数は1つ減る（4 → 3）");
+  T.ok(["4,2", "3,3"].some(q => T.at(q) === P), "蔓石も、この手番の終わりにいつもどおり伸びる"); T.eq(T.meta("3,2").grow.left, 3, "蔓石の回数は1つ減る（4 → 3）");
+}));
+test("積み石は、相手の石と重なる点を飛ばして置ける（積み石だけの特権）", () => {
+  T.setup({ cells: { "2,2": C }, hand: ["tsumi"], extra: { tsumi: 1 } });
+  const oi = KAS.ori("niko", "2,1", ["2,1", "2,2"]);
+  T.play("2,1", { oi });
+  T.eq(T.at("2,1"), P, "空いている点に置かれる"); T.eq(T.at("2,2"), C, "相手の石はそのまま");
+});
+
 // ---- 取った手は自殺手にならない（杭などで連の一部が残っても） ----
 test("連の端の杭の隣を埋めて取る：置いた石に呼吸点がなくても打てる", () => {
   // (1,4)杭-(2,4) の連。最後の呼吸点 (0,4) の隣は、別の白 (0,3) と杭だけ

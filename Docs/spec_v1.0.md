@@ -19,7 +19,7 @@ Unity版を作るための、**今の仕様だけ**を書いた文書です。�
 |---|---|
 | [囲碁ローグライト 特殊石の一覧](https://claude.ai/artifact/KeSf9uzL9oBPkUsaEayuyu)（表） | 特殊石とCPUの石の名前・レア度・効果の正。石ごとの効果はこの表を見る |
 | [囲碁ローグライト（仮）決定事項のまとめ v0.1](https://claude.ai/artifact/1XbxHpcMpxijKLHAgfeqcw) | 決めた経緯と変更履歴。仕様としては使わない |
-| [囲碁ローグライト 試作](https://claude.ai/artifact/MYAoFqHhT9PPMDcvy515Pc)、試作一式（このリポジトリの `Prototype/`） | 実際の動き。ソース（core.js・data.js・ui.js）と石のテスト（tests/、119件） |
+| [囲碁ローグライト 試作](https://claude.ai/artifact/MYAoFqHhT9PPMDcvy515Pc)、試作一式（このリポジトリの `Prototype/`） | 実際の動き。ソース（core.js・data.js・ui.js）と石のテスト（tests/、126件） |
 
 この文書と試作が食い違うときは、この文書が正。食い違いを見つけたら、どちらかを直して合わせる。
 
