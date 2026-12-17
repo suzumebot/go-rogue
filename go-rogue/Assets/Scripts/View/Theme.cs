@@ -69,10 +69,63 @@ namespace GoRogue.Game
             Paint(button, You, You, Color.white);
         }
 
+        // ---- 角の丸い板（2026-12-17。試作のボタン・窓の border-radius に合わせる）
+
+        /// <summary>ボタンの角の丸み（試作の button の 10px）</summary>
+        public const float ButtonRadius = 20f;
+        /// <summary>窓・帯の角の丸み</summary>
+        public const float PanelRadius = 28f;
+        /// <summary>手札・飛ぶ札の角の丸み（試作の .card の 8px）</summary>
+        public const float CardRadius = 16f;
+
+        private const int RoundTexRadius = 24; // 丸い角の絵の、角の半径（px）
+        private static Sprite _round;
+
+        /// <summary>四隅が丸い、塗りつぶしの板の絵（Sliced で使う。角の大きさは pixelsPerUnitMultiplier で決める）</summary>
+        private static Sprite RoundSprite
+        {
+            get
+            {
+                if (_round == null)
+                {
+                    const int r = RoundTexRadius, size = r * 2 + 2;
+                    var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+                    for (int y = 0; y < size; y++)
+                    {
+                        for (int x = 0; x < size; x++)
+                        {
+                            // 一番近い角の円の中心からの距離で、ふちを1px なめらかにする
+                            float cx = Mathf.Clamp(x + 0.5f, r, size - r), cy = Mathf.Clamp(y + 0.5f, r, size - r);
+                            float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, cy));
+                            tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(r - d + 0.5f)));
+                        }
+                    }
+
+                    tex.Apply();
+                    _round = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(r, r, r, r));
+                }
+
+                return _round;
+            }
+        }
+
+        /// <summary>Image を、角の半径 radius の丸い板にする（色はそのまま）</summary>
+        public static void Rounded(Image image, float radius)
+        {
+            image.sprite = RoundSprite;
+            image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = RoundTexRadius / Mathf.Max(1f, radius);
+        }
+
         public static void Paint(Button button, Color face, Color edge, Color text)
         {
             var image = button.GetComponent<Image>();
             image.color = face;
+            if (image.sprite == null || image.sprite == _round)
+            {
+                Rounded(image, ButtonRadius); // 絵のないボタンは角を丸くする
+            }
+
             var glow = button.GetComponent<Outline>();
             if (glow != null)
             {
@@ -94,6 +147,7 @@ namespace GoRogue.Game
         public static void Panel(Image image)
         {
             image.color = Card;
+            Rounded(image, PanelRadius);
             var glow = image.GetComponent<Outline>();
             if (glow == null)
             {

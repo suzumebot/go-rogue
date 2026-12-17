@@ -399,10 +399,11 @@ namespace GoRogue.Game
                 var card = groups[i].First();
                 var def = card.Def;
                 var row = UiKit.CreateImage("Row", content, Theme.Background);
+                Theme.Rounded(row, Theme.ButtonRadius);
                 var rt = row.rectTransform;
                 UiKit.Place(rt, new Vector2(0.5f, 1f), new Vector2(0f, -i * (rowH + rowGap) - rowH / 2f), new Vector2(width - 8f, rowH));
                 var bar = UiKit.CreateImage("Rarity", rt, Theme.Rarity[Mathf.Clamp(def.Rar, 0, 4)]);
-                UiKit.Place(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(4f, 0f), new Vector2(8f, rowH));
+                UiKit.Place(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(6f, 0f), new Vector2(8f, rowH - Theme.ButtonRadius * 2f)); // 丸い角にかからない長さ
                 StoneIcon(rt, def.Shape, new Vector2(0f, 0.5f), new Vector2(50f, 0f), new Vector2(60f, 60f));
                 var name = Theme.Text(rt, "Name", $"<b>{card.Label}</b>", 26f, Theme.Ink, TextAlignmentOptions.Left);
                 UiKit.Place(name.rectTransform, new Vector2(0f, 1f), new Vector2(92f + 330f, -22f), new Vector2(660f, 36f));

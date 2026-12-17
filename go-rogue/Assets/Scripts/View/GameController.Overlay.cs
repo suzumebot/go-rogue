@@ -142,7 +142,7 @@ namespace GoRogue.Game
             var def = GameData.Card(key);
             var b = OverlayButton(x, y, w, h, "", onClick);
             var bar = UiKit.CreateImage("Rarity", b.transform, Theme.Rarity[Mathf.Clamp(def.Rar, 0, 4)]);
-            UiKit.Place(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(6f, 0f), new Vector2(12f, h - 6f));
+            UiKit.Place(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(12f, h - Theme.ButtonRadius * 2f)); // 丸い角にかからない長さ
             // 石の形の絵（試作と同じく、札の形をそのまま黒で描く）
             StoneIcon(b.transform, def.Shape, new Vector2(0.5f, 1f), new Vector2(0f, -54f), new Vector2(84f, 72f));
             var name = Theme.Text(b.transform, "Name", $"<b>{def.Name}</b>{extra ?? ""}", 32f, Theme.Ink, TextAlignmentOptions.Top);

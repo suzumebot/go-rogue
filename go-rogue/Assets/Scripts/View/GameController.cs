@@ -165,6 +165,7 @@ namespace GoRogue.Game
         {
             float cy = BandCenter(BarTop, BarHeight);
             var panel = UiKit.CreateImage("BarPanel", _barBox, Theme.CpuSoft);
+            Theme.Rounded(panel, Theme.PanelRadius);
             UiKit.Place(panel.rectTransform, Center, new Vector2(0f, cy), new Vector2(RefWidth - 20f, BarHeight - 8f));
             _cpuName = Theme.Text(_barBox, "CpuName", "", 32f, Theme.Cpu, TextAlignmentOptions.Left);
             UiKit.Place(_cpuName.rectTransform, Center, new Vector2(-330f, cy + 30f), new Vector2(380f, 60f));

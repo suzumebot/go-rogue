@@ -40,7 +40,7 @@ namespace GoRogue.Game
             _group = _button.gameObject.AddComponent<CanvasGroup>();
 
             _rarity = UiKit.CreateImage("Rarity", Rect, Theme.Rarity[1]);
-            UiKit.Place(_rarity.rectTransform, new Vector2(0f, 0.5f), new Vector2(5f, 0f), new Vector2(10f, size.y - 4f));
+            UiKit.Place(_rarity.rectTransform, new Vector2(0f, 0.5f), new Vector2(6f, 0f), new Vector2(10f, size.y - Theme.ButtonRadius * 2f)); // 丸い角にかからない長さ
 
             _shape = UiKit.CreateRect("Shape", Rect);
             UiKit.Place(_shape, new Vector2(0.5f, 1f), new Vector2(0f, -size.y * 0.3f), new Vector2(size.x * 0.7f, size.y * 0.42f));

@@ -222,6 +222,7 @@ namespace GoRogue.Game
         private RectTransform MakeFlyCard(Card c, Vector2 size, bool withShape, out CanvasGroup group, out Image back, out Image rarity)
         {
             var face = UiKit.CreateImage("FlyCard", _flyLayer, Theme.Card);
+            Theme.Rounded(face, Theme.ButtonRadius * size.x / 146f); // 手札の札と同じ丸み（大きさに合わせる）
             var rt = face.rectTransform;
             UiKit.Place(rt, new Vector2(0.5f, 0.5f), Vector2.zero, size);
             var outline = face.gameObject.AddComponent<Outline>();
@@ -230,7 +231,7 @@ namespace GoRogue.Game
             float s = size.x / 146f; // 手札の札の幅を 1 とした大きさ
 
             rarity = UiKit.CreateImage("Rarity", rt, Theme.Rarity[Mathf.Clamp(c.Def.Rar, 0, 4)]);
-            UiKit.Place(rarity.rectTransform, new Vector2(0f, 0.5f), new Vector2(5f * s, 0f), new Vector2(10f * s, size.y - 4f * s));
+            UiKit.Place(rarity.rectTransform, new Vector2(0f, 0.5f), new Vector2(6f * s, 0f), new Vector2(10f * s, size.y - Theme.ButtonRadius * 2f * s));
 
             if (withShape && c.Def.Action == null && _m != null)
             {
@@ -268,6 +269,7 @@ namespace GoRogue.Game
                 back = UiKit.CreateImage("Back", rt, Color.white, StripeSprite);
                 back.type = Image.Type.Tiled;
                 UiKit.Stretch(back.rectTransform);
+                face.gameObject.AddComponent<Mask>().showMaskGraphic = true; // 縞は四角いので、札の丸い形で切る
                 back.gameObject.SetActive(false);
             }
 
