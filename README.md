@@ -33,7 +33,7 @@ python3 Tools/sync_common.py
 
 ## 方針
 
-- 素材（効果音・BGM・画像）は git に入れない。ゲームに使うものだけをコピーし、管理表に記録する
+- 素材（効果音・BGM・画像）は git に入れない。ゲームに使うものだけを `go-rogue/Assets/Resources/Audio/SE`・`BGM` にコピーし、管理表（`Docs/sound_assets.csv`）に記録する。初回リリースは効果音なし（2026-12-16 作者の判断）
 - GitHub のリポジトリは非公開（Private）
 - unityroom の HMAC 認証キーは git に入れない
 - 実装は、Unity で確認して OK が出てからコミットする
