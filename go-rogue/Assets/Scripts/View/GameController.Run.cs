@@ -312,7 +312,7 @@ namespace GoRogue.Game
             y -= 92f;
             OverlayButton(0f, y, 600f, 80f, "山・捨て札・除外を見る", () => OpenDeckTabs(1, null));
             y -= 92f;
-            OverlayButton(0f, y, 600f, 80f, "この対局をあきらめる（3ダメージ）", () => { CloseOverlay(); _m.FinishBattle(true, false, false); AfterStep(); });
+            OverlayButton(0f, y, 600f, 80f, "この対局をあきらめる（HP−1）", () => { CloseOverlay(); _m.FinishBattle(true, false, false); AfterStep(); });
             y -= 92f;
             OverlayButton(0f, y, 600f, 80f, "最初からやり直す", () => ConfirmRestart());
             if (!TestTools)
@@ -370,7 +370,7 @@ namespace GoRogue.Game
                 "・石を置いたら、相手の呼吸点のない石を先に取り、次に自分の呼吸点のない石が取られる。同じ盤面に戻る手は打てない。",
                 "・CPUは3手セットのパターンで打つ。<b>③の範囲</b>の中に置ける場所をなくすと、CPUの3手目はパスになる。止めた石が取られると、また置けるようになる。",
                 "・両者が続けてパスしたら終局。盤上の石と、自分の石だけで囲んだ空き点を数え、CPUにはコミを足す。",
-                "・負けると目数差に応じて1〜3ダメージ。大差で勝つとHPが1回復。ボスに勝つと盤が広がり、HPが全回復。",
+                "・HPは3。負けると（あきらめたときも）HPが1減り、0でゲームオーバー。ボスに勝つと盤が広がり、HPが全回復。",
                 "・効果の残っている石には印（杭・鎧・根・盾・種・矢印など）が付く。手札を選んでいないときに押す（PCはカーソルを乗せる）と説明が出る。",
                 "・キー: 1〜7 手札、R 回転、F 反転、Q ゲージ、P パス、Enter 置く",
             };

@@ -383,7 +383,8 @@ int At(RogueBoard b, int r, int c) => r * b.N + c;
     Check("報酬と組むの候補は3つ（重複なし）", rewardsOk);
     Check("デッキの札の番号が重ならない", deckOk);
     var r0 = Run.Start(GameData.Characters[0], 1, 0, new Rng(5));
-    Check("挑戦の始め: 普通の石8枚と固定の石", r0.Deck.Count == 9 && r0.Deck.Count(d => d.Key == "normal") == 8 && r0.Hp == 10);
+    // HP の始めは 3（2026-12-20 作者の判断で 10 → 3 に仕様を変えたので、期待も直した）
+    Check("挑戦の始め: 普通の石8枚と固定の石", r0.Deck.Count == 9 && r0.Deck.Count(d => d.Key == "normal") == 8 && r0.Hp == 3);
     Check("合体石: 普通の石2枚が二子石に", r0.AddCard("gattai") == AddCardResult.Gattai && r0.Deck.Count(d => d.Key == "normal") == 6 && r0.Deck.Count(d => d.Key == "niko") == 1);
     Check("組むの候補のレア度", Run.CombineTier(0) == 1 && Run.CombineTier(2) == 2 && Run.CombineTier(5) == 3 && Run.CombineTier(6) == 4);
 }

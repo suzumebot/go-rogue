@@ -103,7 +103,7 @@ function howTo() {
     <li>石を置いたら、相手の呼吸点のない石を先に取り、次に自分の呼吸点のない石が取られる。同じ盤面に戻る手は打てない。</li>
     <li>CPUは3手セットのパターンで打つ。<b>③の範囲</b>の中に置ける場所をなくすと、CPUの3手目はパスになる。止めた石が取られると、また置けるようになる。</li>
     <li>両者が続けてパスしたら終局。盤上の石と、自分の石だけで囲んだ空き点を数え、CPUにはコミを足す。</li>
-    <li>負けると目数差に応じて1〜3ダメージ。大差で勝つとHPが1回復。ボスに勝つと盤が広がり、HPが全回復。</li>
+    <li>HPは3。負けると（あきらめたときも）HPが1減り、0でゲームオーバー。ボスに勝つと盤が広がり、HPが全回復。</li>
     <li>効果の残っている石には印（杭・鎧・根・盾・種・矢印など）が付く。手札を選んでいないときに押す（PCはカーソルを乗せる）と説明が出る。</li>
     <li>キー: 1〜5 手札、R 回転、F 反転、Q 力を使う（石工は重ね置き）、P パス、Enter 置く</li></ul>`, [{ label: "閉じる", main: true }]);
 }
@@ -123,7 +123,7 @@ function startRun() {
   if (logConsent() == null) return chooseConsent("first", startRun);
   flushPendingRun();
   const chara = CHARACTERS[titleChar];
-  run = { diff: titleDiff, hp: 10, maxHp: 10, ch: titleCh, floor: 0, deck: [], nextId: 1, seen: new Set(), nodeDone: [], chara };
+  run = { diff: titleDiff, hp: 3, maxHp: 3, ch: titleCh, floor: 0, deck: [], nextId: 1, seen: new Set(), nodeDone: [], chara };
   const t0 = new Date();
   run.log = { run_id: playerId() + "_" + t0.toISOString().replace(/[-:.]/g, ""), start: t0.getTime(), wins: 0, rewards: [], rests: [], lastNode: "" };
   for (let i = 0; i < 8; i++) addCard("normal", true);
@@ -1440,13 +1440,8 @@ function finishBattle(resigned, forceWin, cpuResigned) {
   const win = forceWin || cpuResigned || (!resigned && margin > 0);
   let lines = `<p class="score">あなた <b>${s.p}</b> ／ CPU <b>${s.c}</b>＋コミ ${game.komi} ＝ ${s.c + game.komi}</p>`;
   const hpBefore = run.hp;
-  if (win) {
-    if (margin >= n2 * 0.25) run.hp = Math.min(run.maxHp, run.hp + 1);
-  } else {
-    const diff = resigned ? Infinity : -margin;
-    const dmg = diff < n2 * 0.1 ? 1 : diff < n2 * 0.25 ? 2 : 3;
-    run.hp -= dmg;
-  }
+  // HP は3点。負けたら（あきらめたときも）1点減る。回復はボスに勝ったときの全回復だけ（2026-12-20 作者の判断）
+  if (!win) run.hp -= 1;
   // 成長石
   const grown = [];
   run.deck.forEach(d => { if (d.key === "seicho" && (game.uses[d.id] || 0) >= 3) { d.key = "niko"; grown.push(d); } });
@@ -1968,7 +1963,7 @@ function pointFromEvent(e) {
   return r >= 0 && r < n && c >= 0 && c < n ? r * n + c : -1;
 }
 function bindGame() {
-  $("#menu").onclick = () => modal(`<h3>メニュー</h3>`, [{ label: "遊び方", go: howTo }, { label: "この対局をあきらめる（3ダメージ）", go: () => { if (!game.over) finishBattle(true); } }, { label: "最初からやり直す", go: confirmRestart }, { label: "テスト用：石を手札に足す", go: debugAddStone }, { label: "テスト用：この局を勝ちにする", go: () => { if (!game.over) finishBattle(false, true); } }, { label: "閉じる", main: true }]);
+  $("#menu").onclick = () => modal(`<h3>メニュー</h3>`, [{ label: "遊び方", go: howTo }, { label: "この対局をあきらめる（HP−1）", go: () => { if (!game.over) finishBattle(true); } }, { label: "最初からやり直す", go: confirmRestart }, { label: "テスト用：石を手札に足す", go: debugAddStone }, { label: "テスト用：この局を勝ちにする", go: () => { if (!game.over) finishBattle(false, true); } }, { label: "閉じる", main: true }]);
   $("#pile-draw").onclick = () => gameDeckModal(1);
   $("#pile-disc").onclick = () => gameDeckModal(3);
   $("#pile-ex").onclick = () => gameDeckModal(4);

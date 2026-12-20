@@ -52,7 +52,8 @@ namespace GoRogue.Game
     /// </summary>
     public sealed class Run
     {
-        public const int StartMaxHp = 10;
+        /// <summary>最大HP・始めのHP（2026-12-20 作者の判断で 10 → 3）</summary>
+        public const int StartMaxHp = 3;
 
         public CharacterDef Chara;
         public int Diff;
@@ -237,20 +238,11 @@ namespace GoRogue.Game
         {
             var m = Match;
             var r = m.Result;
-            int n2 = m.N * m.N;
             var sum = new BattleSummary { Win = r.Win, IsBoss = NodeType == "boss", HpBefore = Hp };
-            if (r.Win)
+            // HP は3点。負けたら（あきらめたときも）1点減る。回復はボスに勝ったときの全回復だけ（2026-12-20 作者の判断。試作と同じ）
+            if (!r.Win)
             {
-                if (r.Margin >= n2 * 0.25)
-                {
-                    Hp = Math.Min(MaxHp, Hp + 1);
-                }
-            }
-            else
-            {
-                double diff = r.Resigned ? double.PositiveInfinity : -r.Margin;
-                int dmg = diff < n2 * 0.1 ? 1 : diff < n2 * 0.25 ? 2 : 3;
-                Hp -= dmg;
+                Hp -= 1;
             }
 
             foreach (var d in Deck)
