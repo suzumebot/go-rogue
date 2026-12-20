@@ -19,6 +19,8 @@ namespace GoRogue.Game
         private RectTransform _panel;
         private bool _overlayClosable;
         private Action _overlayOnClose; // 「閉じる」と Esc で行う先（null なら窓を閉じるだけ）
+        private Image _overlayBack;     // 窓の後ろ（対局中は半透明、それ以外は画面を覆う）
+        private bool _overlayShowBoard; // 次に開く窓で、後ろの対局の画面を見せる（結果の窓）
 
         private bool OverlayOpen
         {
@@ -30,6 +32,7 @@ namespace GoRogue.Game
             _overlayRoot = UiKit.CreateRect("Overlay", _canvas.transform);
             UiKit.Place(_overlayRoot, Center, Vector2.zero, new Vector2(RefWidth, RefHeight));
             var dim = UiKit.CreateImage("Dim", _overlayRoot, Theme.Dim);
+            _overlayBack = dim;
             dim.raycastTarget = true;
             dim.rectTransform.anchorMin = new Vector2(-1f, -1f);
             dim.rectTransform.anchorMax = new Vector2(2f, 2f);
@@ -74,6 +77,11 @@ namespace GoRogue.Game
 
             _overlayClosable = closable;
             _overlayOnClose = onClose;
+            // 後ろの対局の画面を見せるのは、対局中の窓（メニュー・策・仕切り直し石など）と、対局直後の勝敗の窓だけ。
+            // タイトル・マップ・報酬・修行場などは、画面全体を覆って後ろを見せない（2026-12-20 作者の指摘）
+            bool showBoard = InBattle || _overlayShowBoard;
+            _overlayShowBoard = false;
+            _overlayBack.color = showBoard ? Theme.Dim : Theme.Background;
             UiKit.Place(_panel, Center, Vector2.zero, new Vector2(960f, height));
             _overlayRoot.gameObject.SetActive(true);
             _overlayRoot.SetAsLastSibling();

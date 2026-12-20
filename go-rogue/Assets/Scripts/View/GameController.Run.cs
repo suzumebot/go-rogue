@@ -484,6 +484,7 @@ namespace GoRogue.Game
 
             var r = _m.Result;
             string komi = _m.Komi.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            _overlayShowBoard = true; // 勝敗の窓は、後ろに終局の盤を見せる
             float y = BeginOverlay(r.Win ? "勝ち" : "負け", 480f, false);
             y = OverlayText(y, $"あなた {r.ScoreP} ／ CPU {r.ScoreC}＋コミ {komi}", 30f, 56f);
             y = OverlayText(y, _summary.Line, 28f, 100f);
