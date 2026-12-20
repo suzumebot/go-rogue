@@ -177,6 +177,11 @@ namespace GoRogue.Game
             Icons.Cpu(bb.transform, _run.CurBoss(), new Vector2(0f, 0.5f), new Vector2(46f, 0f), 64f); // ボスのマスには、その章のボスの紋
             ShiftLabel(bb, 76f);
             bb.interactable = bossNow;
+            if (!bossNow)
+            {
+                Later(bb); // まだ選べない先の階は薄くする（2026-12-20 作者の指摘）
+            }
+
             y -= 110f;
             for (int f = ch.Floors.Count - 1; f >= 0; f--)
             {
@@ -196,6 +201,10 @@ namespace GoRogue.Game
 
                     NodeIcon(b, t);
                     b.interactable = now;
+                    if (f > _run.Floor)
+                    {
+                        Later(b); // まだ選べない先の階は薄くする（2026-12-20 作者の指摘）
+                    }
                 }
 
                 y -= 110f;
@@ -205,6 +214,21 @@ namespace GoRogue.Game
             OverlayButton(-200f, y - 10f, 340f, 70f, $"デッキを見る（{_run.Deck.Count}枚）", () => OpenDeckTabs(0, OpenMap));
             OverlayButton(200f, y - 10f, 340f, 70f, "最初からやり直す", () => ConfirmRestart(OpenMap)); // 閉じたらマップに戻る
             FitOverlay(y - 80f); // ボスの説明が長いと窓を伸ばす（2026-12-15 作者の指摘）
+        }
+
+        /// <summary>
+        /// まだ選べない先の階のマスを、文字が読める程度に薄くする。今の階より上の階とボスに使う
+        /// （同じ「押せない」でも、通り過ぎた階はそのままにして、先の階と見分けられるようにする）
+        /// </summary>
+        private static void Later(Button b)
+        {
+            var group = b.gameObject.GetComponent<CanvasGroup>();
+            if (group == null)
+            {
+                group = b.gameObject.AddComponent<CanvasGroup>();
+            }
+
+            group.alpha = 0.4f;
         }
 
         /// <summary>マップのマスの印を、ボタンの左に描く（文字は印の右から）</summary>
