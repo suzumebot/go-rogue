@@ -639,12 +639,31 @@ namespace GoRogue.Game
 
         private void OpenEnd(bool clear)
         {
+            string share = ShareText(clear, _run.Log?.Wins ?? 0); // 挑戦の記録を閉じる前に、勝った数を読む
             EndRunLog(clear ? "clear" : "gameover"); // プレイ記録：挑戦の記録を送る
             float y = BeginOverlay(clear ? "踏破！" : "ゲームオーバー", 440f, false);
             y = OverlayText(y, clear ? $"最終ボスを倒した！ 難易度：{GameData.Diffs[_run.Diff].Name}" : $"{_run.Chapter.Name}で力尽きた。", 30f, 70f);
             y = OverlayText(y, $"デッキ {_run.Deck.Count}枚", 26f, 50f);
             y -= 20f;
-            OverlayButton(0f, y, 380f, 96f, "タイトルへ", OpenTitle, true);
+            // 結果を X でポストする（2026-12-18 作者の判断。押した時に予約し、離した時に開く：ShareButton）
+            var post = OverlayButton(-210f, y, 380f, 96f, "結果をXでポスト", null);
+            post.gameObject.AddComponent<ShareButton>().Text = share;
+            OverlayButton(210f, y, 380f, 96f, "タイトルへ", OpenTitle, true);
+        }
+
+        /// <summary>X のポストの文（ハッシュタグ #ローグラ囲碁 は最初に入れる。#unityroom と URL は ShareButton が付ける）</summary>
+        private string ShareText(bool clear, int wins)
+        {
+            const string tag = "#ローグラ囲碁 ";
+            string diff = GameData.Diffs[_run.Diff].Name;
+            string chara = _run.Chara.Name;
+            if (clear)
+            {
+                return tag + "を" + diff + "で踏破！\n" + chara + "・" + wins + "勝・デッキ" + _run.Deck.Count + "枚";
+            }
+
+            string where = _run.Chapter.Name + "・" + (_run.AtBoss ? "ボス" : (_run.Floor + 1) + "階");
+            return tag + "で" + where + "まで進んだ（" + diff + "・" + chara + "）\n" + wins + "勝・デッキ" + _run.Deck.Count + "枚";
         }
     }
 }
