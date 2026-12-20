@@ -28,7 +28,7 @@
 - [ ] Development Build をオフにした WebGL のビルドで通して遊び、どれも出ないこと・効かないことを確かめる（2章のビルドのときに一緒に）
 
 ## 2. ビルドの前に（Unity）
-- [ ] Player Settings の Product Name を「ローグラ囲碁」にする（今は go-rogue。Editor/ProjectSetup.cs も合わせる）
+- [x] Player Settings の Product Name を「ローグラ囲碁」にする（2026-12-20。Editor/ProjectSetup.cs も合わせた）
 - [ ] Build Settings の **Development Build をオフ**にする
 - [ ] WebGL の設定が go-climb・go-reel と同じか確かめる（圧縮 gzip・Decompression Fallback オフ・Run In Background オン。2026-12-16 に同じだと確かめた）
 - [ ] **プレイ記録の送り先を本物にする**：`go-rogue/Assets/Resources/log_endpoint.json` を本物の受け口の URL と合言葉に書き換える（値はチャットに出さない）。**ビルドが終わったら、テスト用に戻す**（Docs/porting_gaps.md の「送り先の設定」）

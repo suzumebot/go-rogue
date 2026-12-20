@@ -5,7 +5,7 @@ namespace GoRogue.Game.EditorTools
 {
     /// <summary>
     /// unityroom で公開するための Player の設定を、エディターを開いた時に合わせる（go-climb と同じ値）。
-    /// - 会社名 雀bot、製品名 go-rogue（題名が決まったら変える）
+    /// - 会社名 雀bot、製品名 ローグラ囲碁（2026-12-20。前は go-rogue）
     /// - WebGL の画面 1280×720（横長 16:9）。unityroom の表示サイズも 1280×720、フルスクリーン時は「画面全体に表示」にする。
     ///   スマホやタブレットは unityroom で常にフルスクリーンになるので、縦に持てば縦長の配置に切り替わる
     /// - 圧縮 Gzip、解凍のフォールバックなし（unityroom の決まり）
@@ -35,9 +35,9 @@ namespace GoRogue.Game.EditorTools
                 changed = true;
             }
 
-            if (PlayerSettings.productName != "go-rogue")
+            if (PlayerSettings.productName != "ローグラ囲碁")
             {
-                PlayerSettings.productName = "go-rogue";
+                PlayerSettings.productName = "ローグラ囲碁";
                 changed = true;
             }
 
