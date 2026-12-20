@@ -2,8 +2,10 @@
 // Apps Script に貼り付けて、ウェブアプリとして公開する（スプレッドシートはIDで指定する）
 // 記録の種類（battle / run / consent）ごとにタブを分け、項目ごとに1列。中身の多い項目はJSONのまま1列に入れる
 
-const TOKEN = "goroguelite-test"; // 合言葉。ゲームから送るものと同じにする
-const SPREADSHEET_ID = "13Gy0s0-dJY-kA-h9pNK2TNhsxpwZg_QvXBMJs_BShqQ";
+// 2026-12-20：本物の受け口をデプロイし直し、合言葉と記録用シートを新しくした。このファイルは新しい受け口（Unity 版が送る先）を表す。
+// ブラウザ試作（Prototype/ui.js など）は、前の受け口（前の合言葉・前のシート）に送るまま残している（作者の判断）。
+const TOKEN = "goroguelite-honban"; // 合言葉。ゲームから送るものと同じにする（2026-12-20 に新しい受け口へ変えた。Unity 版の log_endpoint.json と同じ）
+const SPREADSHEET_ID = "1npiX_FJ6I-HSCbC8OAiXSwJALaJCQL-g0KtWwSJ58jw";
 
 const COMMON = ["kind", "ver", "pid", "device", "sent_at"];
 const COLUMNS = {
