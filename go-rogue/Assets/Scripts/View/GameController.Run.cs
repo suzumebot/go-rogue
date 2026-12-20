@@ -18,6 +18,12 @@ namespace GoRogue.Game
         private int _titleDiff; // 難易度の初期選択は「入門」（2026-12-17 作者の判断。試作と同じ）
         private int _titleCh;
 
+        /// <summary>
+        /// テスト用の機能を使えるか（Shift＋W、メニューの「テスト用：…」、CPU の手を自分で打つモード、タイトルの開始する章）。
+        /// Unity エディタと Development Build だけ。公開用のビルド（Development Build をオフ）では出ない（2026-12-20。Docs/release_checklist.md の1章）
+        /// </summary>
+        private static bool TestTools => Debug.isDebugBuild;
+
         private void RefreshHeader()
         {
             if (_run == null)
@@ -64,15 +70,23 @@ namespace GoRogue.Game
             y -= 86f;
             var chara = GameData.Characters[_titleChara];
             y = OverlayText(y, $"{chara.Theme}。初期固定：{Match.CardName(chara.FixedCard)}\n{chara.Desc}", 22f, 130f);
-            y = OverlayText(y, "テスト用：開始する章", 24f, 44f);
-            for (int i = 0; i < GameData.Chapters.Count; i++)
+            if (TestTools)
             {
-                int index = i;
-                var ch = GameData.Chapters[i];
-                OverlayButton(-330f + i * 220f, y, 200f, 64f, $"{ch.Name}<size=70%>（{ch.Size}路）</size>", () => { _titleCh = index; OpenTitle(); }, false, i == _titleCh);
+                y = OverlayText(y, "テスト用：開始する章", 24f, 44f);
+                for (int i = 0; i < GameData.Chapters.Count; i++)
+                {
+                    int index = i;
+                    var ch = GameData.Chapters[i];
+                    OverlayButton(-330f + i * 220f, y, 200f, 64f, $"{ch.Name}<size=70%>（{ch.Size}路）</size>", () => { _titleCh = index; OpenTitle(); }, false, i == _titleCh);
+                }
+
+                y -= 90f;
+            }
+            else
+            {
+                _titleCh = 0; // 公開用のビルドは、いつも第1章から
             }
 
-            y -= 90f;
             OverlayButton(-130f, y, 420f, 100f, "はじめる", StartRun, true);
             OverlayButton(230f, y, 240f, 100f, "遊び方", () => OpenHowTo(OpenTitle));
             y -= 120f;
@@ -290,7 +304,7 @@ namespace GoRogue.Game
                 return;
             }
 
-            float y = BeginOverlay("メニュー", 1000f, true);
+            float y = BeginOverlay("メニュー", TestTools ? 1000f : 640f, true); // テスト用の項目がなければ低くする
             y -= 10f;
             OverlayButton(0f, y, 600f, 80f, "遊び方", () => OpenHowTo(OpenMenu));
             y -= 92f;
@@ -301,6 +315,11 @@ namespace GoRogue.Game
             OverlayButton(0f, y, 600f, 80f, "この対局をあきらめる（3ダメージ）", () => { CloseOverlay(); _m.FinishBattle(true, false, false); AfterStep(); });
             y -= 92f;
             OverlayButton(0f, y, 600f, 80f, "最初からやり直す", () => ConfirmRestart());
+            if (!TestTools)
+            {
+                return; // 公開用のビルドでは、テスト用の項目を出さない
+            }
+
             y -= 92f;
             OverlayButton(0f, y, 600f, 80f, "テスト用：石を手札に足す", OpenDebugAdd);
             y -= 92f;

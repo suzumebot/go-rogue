@@ -849,8 +849,8 @@ namespace GoRogue.Game
                 OnPass();
             }
 
-            // テスト用: Shift＋W でこの局を勝ちにする
-            if (Input.GetKeyDown(KeyCode.W) && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) && _run != null && _m == _run.Match)
+            // テスト用: Shift＋W でこの局を勝ちにする（エディタと Development Build だけ）
+            if (TestTools && Input.GetKeyDown(KeyCode.W) && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) && _run != null && _m == _run.Match)
             {
                 _m.FinishBattle(false, true, false);
                 AfterStep();

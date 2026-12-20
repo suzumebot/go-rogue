@@ -20,11 +20,12 @@
 - [ ] 限定公開で、ポストの文と URL が正しく出るか、ポップアップがブロックされずに開くかを確かめる（WebGL のビルドでだけ確かめられる）
 
 ## 1. テスト用の機能を隠す（Docs/porting_gaps.md の「テスト用の機能」。2026-12-14 作者の判断）
-- [ ] Shift＋W でその局を勝ちにする（View/GameController.cs）
-- [ ] メニューの「テスト用：石を手札に足す」「テスト用：この局を勝ちにする」「テスト用：CPUの手を自分で打つ」（View/GameController.Run.cs）
-- [ ] CPU の手を自分で打つモード（View/GameController.Manual.cs。メニューを隠せば入れなくなる）
-- [ ] タイトルの「テスト用：開始する章」（View/GameController.Run.cs）
-- [ ] 隠したあとに通して遊び、どれも出ないこと・効かないことを確かめる
+2026-12-20 に、テスト用の機能は **Unity エディタと Development Build だけ** で出るようにした（`GameController.Run.cs` の `TestTools`＝`Debug.isDebugBuild`）。Development Build をオフにしてビルドすれば、すべて隠れる。
+- [x] Shift＋W でその局を勝ちにする（View/GameController.cs）
+- [x] メニューの「テスト用：石を手札に足す」「テスト用：この局を勝ちにする」「テスト用：CPUの手を自分で打つ」（View/GameController.Run.cs。項目がないときはメニューを低くする）
+- [x] CPU の手を自分で打つモード（メニューの項目がなければ入れない）
+- [x] タイトルの「テスト用：開始する章」（出さないときは、いつも第1章から）
+- [ ] Development Build をオフにした WebGL のビルドで通して遊び、どれも出ないこと・効かないことを確かめる（2章のビルドのときに一緒に）
 
 ## 2. ビルドの前に（Unity）
 - [ ] Player Settings の Product Name を「ローグラ囲碁」にする（今は go-rogue。Editor/ProjectSetup.cs も合わせる）
