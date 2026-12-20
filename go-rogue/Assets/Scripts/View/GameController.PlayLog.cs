@@ -22,7 +22,7 @@ namespace GoRogue.Game
         // 本物の受け口の合言葉の SHA-256（go-rogue-tests の receiver.spec.ts と同じ値）。
         // 合言葉は秘密の値ではなく（公開中の試作のページから見える）、本物に送らないための目印として比べているだけ。
         // 本物の受け口の合言葉を変えたら、ここも書き換える
-        private const string ProductionTokenSha256 = "652934b5f841c56a8a06eeaf860100703a29303e6328ff5ee70780cbfd33773d";
+        private const string ProductionTokenSha256 = "933faf4be75fea131ee08d7ccfe46173f78d9f6a8dbf29b46a3f5f064e766951";
 
         private const string KeyConsent = "gr_consent";
         private const string KeyPid = "gr_pid";
