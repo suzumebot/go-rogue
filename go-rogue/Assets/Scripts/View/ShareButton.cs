@@ -12,8 +12,8 @@ namespace GoRogue.Game
     /// </summary>
     public sealed class ShareButton : MonoBehaviour, IPointerDownHandler, IPointerClickHandler
     {
-        /// <summary>unityroom のゲームのページ。空なら URL を付けない（登録したら入れる）。</summary>
-        public const string GameUrl = "";
+        /// <summary>unityroom のゲームのページ（ゲーム固有ID rogura-igo。2026-12-20 決定）。空なら URL を付けない。</summary>
+        public const string GameUrl = "https://unityroom.com/games/rogura-igo";
 
         /// <summary>文の最後に付けるハッシュタグ（# は付けない）。ゲームのハッシュタグ #ローグラ囲碁 は文の最初に入れる（ShareText）。</summary>
         public static readonly string[] Hashtags = { "unityroom" };
